@@ -4,16 +4,22 @@
 # Persistent: NOT destroyed by `make cluster-down`.
 
 name: idp-sandbox
-vpc_cidr: 10.0.0.0/16
+# Allocated from the address plan in ADR-0015 (docs/adr/0015-network-address-plan.md): sandbox is cluster
+# index 1. The VPC CIDR is also the cluster machine CIDR and cannot change after creation.
+# Never use 10.0.0.0/16 (rosa-vpc / rosa-demo1, ADR-0007).
+vpc_cidr: 10.67.0.0/20
 
 # One AZ keeps the sandbox cheap (one NAT gateway, single-AZ workers).
 # Add AZs (and matching subnet CIDRs, same order) for multi-AZ environments.
+# Subnet layout inside every /20 (ADR-0015): private /22 per AZ at +0.0 (a), +4.0 (b), +8.0 (c);
+# public /24 per AZ at +12.0 (a), +13.0 (b), +14.0 (c); +15.0 reserved.
+# Reserved but unused here: AZ b/c private 10.67.4.0/22 and 10.67.8.0/22, public 10.67.13.0/24 and 10.67.14.0/24.
 availability_zones:
   - eu-west-2a
 private_subnet_cidrs:
-  - 10.0.0.0/19
+  - 10.67.0.0/22
 public_subnet_cidrs:
-  - 10.0.128.0/22
+  - 10.67.12.0/24
 
 # true = one NAT gateway shared by all AZs (cheapest); false = one per AZ (resilient).
 single_nat_gateway: true

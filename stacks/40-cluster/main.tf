@@ -37,10 +37,14 @@ module "cluster" {
   aws_subnet_ids         = concat(local.network.private_subnet_ids, local.network.public_subnet_ids)
   aws_availability_zones = local.network.availability_zones
   machine_cidr           = local.network.vpc_cidr
+  pod_cidr               = local.cluster.networking.pod_cidr
+  service_cidr           = local.cluster.networking.service_cidr
+  host_prefix            = local.cluster.networking.host_prefix
 
   # Default worker pool(s)
   compute_machine_type = local.cluster.compute.machine_type
   replicas             = local.cluster.compute.replicas
+  worker_disk_size     = local.cluster.compute.disk_size_gib
 
   # htpasswd cluster-admin
   create_admin_user                   = local.cluster.admin.create
@@ -55,6 +59,43 @@ module "cluster" {
   tags = local.tags
 
   depends_on = [terraform_data.config_guard]
+}
+
+# Extra autoscaling pools (ADR-0016). Single-AZ: pinned to the first AZ's private subnet.
+module "machine_pools" {
+  source  = "terraform-redhat/rosa-hcp/rhcs//modules/machine-pool"
+  version = "1.7.7"
+
+  for_each = { for p in local.cluster.machine_pools : p.name => p }
+
+  name              = each.key
+  cluster_id        = module.cluster.cluster_id
+  openshift_version = local.cluster.openshift_version
+  subnet_id         = local.network.private_subnet_ids[0]
+
+  aws_node_pool = {
+    instance_type      = each.value.machine_type
+    tags               = local.tags
+    use_spot_instances = try(each.value.spot, false)
+  }
+
+  autoscaling = {
+    enabled      = true
+    min_replicas = each.value.min_replicas
+    max_replicas = each.value.max_replicas
+  }
+
+  labels = try(each.value.labels, {})
+  taints = [
+    for t in try(each.value.taints, []) : {
+      key           = t.key
+      value         = t.value
+      schedule_type = t.effect
+    }
+  ]
+
+  # Don't let pool deletion order block the daily cluster destroy.
+  ignore_deletion_error = true
 }
 
 # Accepted risk (ADR-0008): encrypted with the AWS-managed Secrets Manager key, not a customer-managed key.

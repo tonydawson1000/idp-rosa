@@ -6,6 +6,7 @@ All commands are bash. On Windows, run them in the WSL Ubuntu terminal.
 ```bash
 export AWS_PROFILE=<profile>
 export RHCS_CLIENT_ID=... RHCS_CLIENT_SECRET=...
+export TF_VAR_budget_alert_emails='["<team mailbox>"]'   # kept out of git (public repo)
 ```
 
 | Step | Command | Notes |

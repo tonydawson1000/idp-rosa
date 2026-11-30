@@ -12,6 +12,7 @@
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | cluster | terraform-redhat/rosa-hcp/rhcs//modules/rosa-cluster-hcp | 1.7.7 |
+| machine\_pools | terraform-redhat/rosa-hcp/rhcs//modules/machine-pool | 1.7.7 |
 
 ## Resources
 

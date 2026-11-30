@@ -29,7 +29,7 @@ the outputs of the layers beneath it with `terraform_remote_state`.
 ```text
  AWS account (eu-west-2)                                   Red Hat (OCM)
  ┌───────────────────────────────────────────────┐        ┌──────────────────────────────┐
- │ VPC 10.0.0.0/16                                │        │ Hosted control plane         │
+ │ VPC 10.67.0.0/20 (sandbox)                     │        │ Hosted control plane         │
  │  ├─ public subnet  ── NAT GW, public NLB/ELB   │◀──────▶│ (API server, etcd) runs in   │
  │  └─ private subnet ── worker EC2 (machine pool)│ Private│ Red Hat's service account    │
  │                                                │  Link  └──────────────────────────────┘
@@ -39,6 +39,7 @@ the outputs of the layers beneath it with `terraform_remote_state`.
 ```
 
 - With HCP, the **control plane is not in your account**: you pay a ROSA service fee for it plus EC2 for workers.
+- Address ranges come from the [network address plan](../adr/0015-network-address-plan.md); the sandbox VPC is `10.67.0.0/20`.
 - The cluster is **public** (API + default ingress reachable from the internet), per the phase-1 decision.
 
 ## Coexistence

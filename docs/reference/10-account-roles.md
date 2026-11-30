@@ -19,7 +19,11 @@
 | [aws_budgets_budget.monthly](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget) | resource |
 | [terraform_data.config_guard](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 
+## Inputs
 
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| budget\_alert\_emails | Budget alert recipients. Kept out of git (public repo): set TF\_VAR\_budget\_alert\_emails, e.g. '["team@example.com"]'. | `list(string)` | n/a | yes |
 
 ## Outputs
 

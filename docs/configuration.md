@@ -17,9 +17,10 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | `state.noncurrent_version_retention_days` | 00 | How long old state versions are kept |
 | `state.access_log_retention_days` | 00 | How long state-bucket access logs are kept (in `<bucket>-access-logs`) |
 | `account_roles.prefix` | 10 | Prefix for HCP account roles. Must not be `ManagedOpenShift` |
-| `budget.monthly_limit_usd` | 10 | Account-wide monthly budget (USD) |
-| `budget.alert_thresholds_percent` | 10 | Percentages of the budget that trigger an email |
-| `budget.alert_emails` | 10 | Recipients of budget alerts |
+| `budget.monthly_limit_usd` | 10 | Account-wide monthly budget (USD) ([ADR-0017](adr/0017-budget-alerting.md)) |
+| `budget.alert_thresholds_percent` | 10 | Percentages of the budget, on **actual** spend, that trigger an email |
+| `budget.forecast_alert_percent` | 10 | Email when the month-end **forecast** exceeds this percentage (`null` disables it) |
+| `budget.include_credits` | 10 | `false` (default) measures gross usage before credits and refunds, so credits can't hide real spend |
 | `tags.*` | all | Default tags on every AWS resource. `owner` and `cost-center` are required |
 
 ## `config/<env>/network.yaml`
@@ -27,9 +28,9 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | Key | Meaning |
 |---|---|
 | `name` | VPC name |
-| `vpc_cidr` | VPC CIDR; also used as the cluster machine CIDR |
+| `vpc_cidr` | VPC CIDR; also used as the cluster machine CIDR. Fixed after creation. Take it from the [address plan](adr/0015-network-address-plan.md) (sandbox: `10.67.0.0/20`); never `10.0.0.0/16` |
 | `availability_zones` | AZs to use (must be in `region`) |
-| `private_subnet_cidrs` / `public_subnet_cidrs` | One CIDR per AZ, same order as `availability_zones` |
+| `private_subnet_cidrs` / `public_subnet_cidrs` | One CIDR per AZ, same order as `availability_zones`. Use the subnet layout in ADR-0015 (private `/22`, public `/24`) |
 | `single_nat_gateway` | `true` = one shared NAT (cheapest); `false` = one per AZ |
 | `flow_logs.enabled` | VPC flow logs to CloudWatch Logs (log group and IAM role created by the VPC module) |
 | `flow_logs.traffic_type` | `ALL`, `ACCEPT` or `REJECT` (`REJECT` is cheapest; `ALL` is needed for full troubleshooting) |
@@ -44,8 +45,19 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | `openshift_version` | 40 | Exact version; list with `rosa list versions --hosted-cp` |
 | `channel_group` | 40 | `stable`, `fast`, `candidate` or `eus` |
 | `operator_roles.prefix` | 30, 40 | Prefix for this cluster's operator roles |
-| `compute.machine_type` | 40 | Worker instance type; list with `rosa list instance-types --hosted-cp` |
+| `networking.pod_cidr` | 40 | Pod CIDR, unique per cluster from the [address plan](adr/0015-network-address-plan.md). Required; fixed at install |
+| `networking.service_cidr` | 40 | Service CIDR, unique per cluster from the address plan. Required; fixed at install |
+| `networking.host_prefix` | 40 | Per-node pod subnet size, integer 23 to 26 (`23` gives each node a `/23`) |
+| `compute.machine_type` | 40 | Worker instance type for the default pool; list with `rosa list instance-types --hosted-cp`. See [ADR-0016](adr/0016-cluster-sizing-and-cost.md) |
 | `compute.replicas` | 40 | Worker count for the default machine pool (minimum 2) |
+| `compute.disk_size_gib` | 40 | Root disk of the default pool in GiB (integer, schema minimum 75). The schema minimum is conservative; the real HCP minimum is unverified (ADR-0016). Treat as install-time |
+| `machine_pools` | 40 | List of extra autoscaling pools; `[]` for none (required key) |
+| `machine_pools[].name` | 40 | Pool name, up to 15 characters, lower-case alphanumerics and `-`; unique |
+| `machine_pools[].machine_type` | 40 | Instance type for the pool |
+| `machine_pools[].min_replicas` / `max_replicas` | 40 | Autoscaling bounds; `0 <= min <= max`, `max >= 1` |
+| `machine_pools[].taints` | 40 | Optional list of `{key, value, effect}`; effect is `NoSchedule`, `PreferNoSchedule` or `NoExecute` |
+| `machine_pools[].labels` | 40 | Optional map of node labels |
+| `machine_pools[].spot` | 40 | Optional; `true` uses Spot instances (default `false`) |
 | `admin.create` | 40 | Create an htpasswd `cluster-admin` user |
 | `admin.username` | 40 | Its username |
 | `tags` | 40 | Extra tags (e.g. `ttl: daily`) |
@@ -56,8 +68,17 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 |---|---|
 | `AWS_PROFILE` | AWS credentials for Terraform and the AWS CLI |
 | `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` | Red Hat service account for the RHCS Terraform provider |
+| `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git because the repo is public. Needed for `10-account-roles` |
+
+## Network guards
+
+Stack 40 fails at plan (`terraform_data.config_guard`) if the pod, service and machine (VPC) CIDRs overlap each
+other, or overlap `10.0.0.0/16` (rosa-demo1), `172.30.0.0/16` and `10.128.0.0/14` (ROSA defaults), `100.64.0.0/16`,
+`100.88.0.0/16`, `169.254.0.0/17` or contain `172.20.0.1`. It also checks machine pool bounds, unique pool names
+and `compute.replicas >= 2`.
 
 ## Adding an environment
 
-1. Copy `config/sandbox/` to `config/<new-env>/` and change names, CIDRs and the operator role prefix.
+1. Copy `config/sandbox/` to `config/<new-env>/`, change names and the operator role prefix, and take the VPC, pod
+   and service CIDRs from the next free slot in the [address plan](adr/0015-network-address-plan.md).
 2. `make foundation-up ENV=<new-env>` (10 is shared and will show no changes), then `make cluster-up ENV=<new-env>`.

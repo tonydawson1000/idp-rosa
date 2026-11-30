@@ -21,6 +21,8 @@ Check current prices on the AWS ROSA and EC2 pricing pages. Rates aren't recorde
 
 ## Budget
 
-`10-account-roles` creates an **account-wide** monthly budget with email alerts (`config/account.yaml → budget`).
+`10-account-roles` creates an **account-wide** monthly budget with email alerts (`config/account.yaml → budget`,
+recipients from `TF_VAR_budget_alert_emails`; see [ADR-0017](../adr/0017-budget-alerting.md)). It measures cost
+**before credits**: the account is currently credit-covered, so the invoice shows $0 while real usage is not.
 It's account-wide rather than tag-filtered because Marketplace ROSA fees carry no resource tags. It
 therefore also includes the pre-existing cluster's spend.
