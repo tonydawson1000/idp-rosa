@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../schema/network.schema.json
+#
+# Network foundations for the "sandbox" environment (stack 20-network).
+# Persistent: NOT destroyed by `make cluster-down`.
+
+name: idp-sandbox
+vpc_cidr: 10.0.0.0/16
+
+# One AZ keeps the sandbox cheap (one NAT gateway, single-AZ workers).
+# Add AZs (and matching subnet CIDRs, same order) for multi-AZ environments.
+availability_zones:
+  - eu-west-2a
+private_subnet_cidrs:
+  - 10.0.0.0/19
+public_subnet_cidrs:
+  - 10.0.128.0/22
+
+# true = one NAT gateway shared by all AZs (cheapest); false = one per AZ (resilient).
+single_nat_gateway: true
+
+# VPC flow logs to CloudWatch Logs (trivy AWS-0178). Billed per GB ingested and stored;
+# REJECT-only captures just blocked traffic (cheapest); ALL is needed for full troubleshooting.
+flow_logs:
+  enabled: true
+  traffic_type: ALL # ALL | ACCEPT | REJECT
+  retention_days: 7
+
+tags:
+  ttl: persistent

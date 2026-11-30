@@ -1,0 +1,220 @@
+# Workstation setup (macOS, Linux, Windows)
+
+<!-- markdownlint-disable MD046 -- MkDocs content tabs indent fenced blocks -->
+
+Everything in this repo runs from a **bash** shell through `make` and `scripts/*.sh`. The supported
+workstations are:
+
+| Platform | How | Notes |
+|---|---|---|
+| **macOS** (Apple silicon or Intel) | Native, with [Homebrew](https://brew.sh) | |
+| **Linux** (x86_64 or arm64) | Native | Commands below cover Debian/Ubuntu and Fedora/RHEL |
+| **Windows 10/11** | **WSL2 + Ubuntu**, then follow the Linux steps | Native PowerShell/cmd is not supported ([ADR-0013](../adr/0013-workstation-platform-support.md)) |
+
+Every command block in these docs is bash. On Windows, run them **inside the WSL Ubuntu terminal**,
+not in PowerShell.
+
+## Tools
+
+| Tool | Purpose | Version |
+|---|---|---|
+| git, make, curl, unzip, jq | Basics used by the Makefile, scripts and runbooks | any recent |
+| Terraform | Everything | exactly as in `.terraform-version` |
+| AWS CLI v2 | AWS access, quota checks | latest |
+| `rosa` | Account linking, verification, break-glass | latest |
+| `oc` | Cluster access | latest |
+| pre-commit, tflint, terraform-docs, trivy | Quality gates (`make lint`, `make docs`) | latest |
+| MkDocs + techdocs-core | Docs site (`make docs`) | as in `docs/requirements.txt` |
+| git-cliff | Changelog (`make changelog`) | 2.14.2 (matches CI) |
+| GitHub CLI (`gh`) | PRs, repo settings | latest |
+
+---
+
+## Windows: set up WSL2 first
+
+1. In an **administrator PowerShell**:
+
+    ```powershell
+    wsl --install -d Ubuntu
+    ```
+
+    Reboot when prompted, open **Ubuntu** from the Start menu, and create your Linux user.
+
+2. Clone the repo **inside the Linux filesystem** (for example `~/src/idp-rosa`), **not** under `/mnt/c/...`.
+   That avoids slow file access and Windows line endings in shell scripts.
+3. Optional: VS Code with the *WSL* extension (`code .` from the Ubuntu terminal) edits files in WSL directly.
+4. Continue with the **Linux (Debian/Ubuntu)** steps below, inside Ubuntu.
+
+Browser logins work differently in WSL. See [Logging in](#logging-in).
+
+---
+
+## macOS
+
+```bash
+# Basics (git and make come with the Xcode command line tools)
+xcode-select --install 2>/dev/null || true
+brew install jq pipx gh
+pipx ensurepath
+
+# Terraform at the version pinned in .terraform-version
+brew install tfenv
+tfenv install && tfenv use      # run from the repo root
+
+# AWS, ROSA, OpenShift
+brew install awscli rosa-cli openshift-cli
+
+# Quality gates
+brew install --cask terraform-linters/tap/tflint
+brew install terraform-docs trivy
+pipx install pre-commit
+```
+
+---
+
+## Linux
+
+### 1. Basics and pipx
+
+=== "Debian / Ubuntu / WSL"
+
+    ```bash
+    sudo apt-get update
+    sudo apt-get install -y git make curl unzip jq python3 pipx
+    pipx ensurepath && exec "$SHELL" -l
+    ```
+
+=== "Fedora / RHEL"
+
+    ```bash
+    sudo dnf install -y git make curl unzip jq python3 pipx
+    pipx ensurepath && exec "$SHELL" -l
+    ```
+
+### 2. Architecture helper
+
+The downloads below differ for x86_64 and arm64. Set this once per shell:
+
+```bash
+case "$(uname -m)" in
+  x86_64)        ARCH=amd64; AWSARCH=x86_64 ;;
+  aarch64|arm64) ARCH=arm64; AWSARCH=aarch64 ;;
+esac
+mkdir -p ~/.local/bin   # on PATH after `pipx ensurepath`
+```
+
+### 3. Terraform (pinned via tfenv)
+
+```bash
+git clone --depth=1 https://github.com/tfutils/tfenv.git ~/.tfenv
+ln -sf ~/.tfenv/bin/* ~/.local/bin/
+tfenv install && tfenv use      # run from the repo root; reads .terraform-version
+```
+
+### 4. AWS CLI v2
+
+```bash
+curl -sSLo /tmp/awscliv2.zip "https://awscli.amazonaws.com/awscli-exe-linux-${AWSARCH}.zip"
+unzip -q /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install --update
+```
+
+### 5. rosa and oc
+
+```bash
+# rosa (GitHub release: rosa-linux.tar.gz = x86_64, rosa-linux-arm64.tar.gz = arm64)
+ROSA_ASSET=$([ "$ARCH" = arm64 ] && echo rosa-linux-arm64.tar.gz || echo rosa-linux.tar.gz)
+curl -sSL "https://github.com/openshift/rosa/releases/latest/download/${ROSA_ASSET}" | tar -xz -C ~/.local/bin rosa
+
+# oc (OpenShift mirror)
+OC_ASSET=$([ "$ARCH" = arm64 ] && echo openshift-client-linux-arm64.tar.gz || echo openshift-client-linux.tar.gz)
+curl -sSL "https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/${OC_ASSET}" | tar -xz -C ~/.local/bin oc
+```
+
+### 6. Quality gates
+
+```bash
+# tflint (official installer)
+curl -sSL https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+
+# terraform-docs (check https://github.com/terraform-docs/terraform-docs/releases for the latest version)
+TFDOCS_VERSION=v0.25.1
+curl -sSL "https://github.com/terraform-docs/terraform-docs/releases/download/${TFDOCS_VERSION}/terraform-docs-${TFDOCS_VERSION}-linux-${ARCH}.tar.gz" |
+  tar -xz -C ~/.local/bin terraform-docs
+
+# trivy (official installer)
+curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b ~/.local/bin
+
+pipx install pre-commit
+```
+
+!!! note "Piping installers into a shell"
+    The tflint and trivy commands run the vendors' official install scripts. If your organisation doesn't allow
+    `curl | sh`, download the release archive from the project's GitHub releases page and check its checksum instead.
+
+---
+
+## All platforms: docs, changelog, GitHub CLI and git hooks
+
+```bash
+pipx install mkdocs && pipx inject mkdocs -r docs/requirements.txt
+pipx install git-cliff==2.14.2
+make hooks                  # run from the repo root: installs pre-commit AND commit-msg hooks
+```
+
+GitHub CLI: `brew install gh` (macOS). On Linux/WSL, follow the [official packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md).
+Then run `gh auth login`.
+
+## All platforms: signed commits (SSH)
+
+Commits must be signed ([ADR-0014](../adr/0014-git-workflow-conventional-commits.md)). SSH signing reuses an SSH key,
+so you don't need GPG:
+
+```bash
+ssh-keygen -t ed25519 -C "git-signing" -f ~/.ssh/id_ed25519_signing    # skip if you already have a signing key
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519_signing.pub
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+
+# Register the PUBLIC key on GitHub as a *Signing Key* (separate from authentication keys)
+gh auth refresh -h github.com -s admin:ssh_signing_key
+gh ssh-key add ~/.ssh/id_ed25519_signing.pub --type signing --title "$(hostname) signing"
+```
+
+Optional: verify signatures locally.
+
+```bash
+echo "$(git config user.email) $(cat ~/.ssh/id_ed25519_signing.pub)" >> ~/.config/git/allowed_signers
+git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
+git log --show-signature -1
+```
+
+On GitHub, signed commits show as **Verified**. Squash merges made in the GitHub UI are signed by GitHub.
+
+## Verify
+
+```bash
+for t in git make jq gh terraform aws rosa oc tflint terraform-docs trivy pre-commit mkdocs git-cliff; do
+  printf '%-15s' "$t"; command -v "$t" >/dev/null && echo ok || echo MISSING
+done
+terraform version           # must match .terraform-version
+make validate               # no credentials needed
+```
+
+## Logging in
+
+Credentials are set with environment variables in the shell, the same on every platform:
+
+```bash
+export AWS_PROFILE=<profile>
+export RHCS_CLIENT_ID=<id> RHCS_CLIENT_SECRET=<secret>
+```
+
+| Login | macOS / Linux desktop | WSL, SSH sessions, containers |
+|---|---|---|
+| Red Hat (`rosa`) | `rosa login --use-auth-code` (opens a browser) | `rosa login --use-device-code` (prints a URL and code to open in any browser) |
+| AWS IAM Identity Center (SSO) | `aws sso login` | `aws sso login --use-device-code` |
+
+!!! tip "Keep secrets out of shell history"
+    Load `RHCS_*` from your password manager's CLI or a git-ignored file you `source`, rather than typing them in.
+    `.env` files are git-ignored, and Claude Code is configured not to read them.

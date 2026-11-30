@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./schema/account.schema.json
+#
+# Account-wide settings shared by every environment and stack.
+# Values marked REQUIRED must be filled in before the stack that uses them is applied;
+# Terraform fails the plan with a clear message if they are still null/empty.
+# See docs/configuration.md for every key.
+
+project: idp-rosa
+region: eu-west-2
+
+state:
+  # Final bucket name is "<bucket_prefix>-<aws-account-id>" (account id is resolved at runtime,
+  # so it never needs to be committed).
+  bucket_prefix: idp-rosa-tfstate
+  noncurrent_version_retention_days: 30
+  # Server access logs for the state bucket go to "<bucket>-access-logs" and expire after this many days.
+  access_log_retention_days: 90
+
+account_roles:
+  # Prefix for the ROSA HCP account roles managed by this repo. Must NOT be "ManagedOpenShift"
+  # (that prefix belongs to the pre-existing, CLI-built ROSA setup in this account).
+  prefix: idp
+
+budget:
+  monthly_limit_usd: null # REQUIRED before applying 10-account-roles
+  alert_thresholds_percent: [50, 80, 100]
+  alert_emails: [] # REQUIRED before applying 10-account-roles
+
+tags:
+  project: idp-rosa
+  owner: "" # REQUIRED
+  cost-center: "" # REQUIRED
+  managed-by: terraform

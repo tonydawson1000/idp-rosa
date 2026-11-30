@@ -1,0 +1,21 @@
+# Architecture decision records
+
+Decisions are recorded in [MADR](https://adr.github.io/madr/) format ([ADR-0001](0001-record-architecture-decisions.md)).
+Create a new one from [the template](0000-template.md) with the next free number. In Claude Code, use the `new-adr` skill.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-rosa-hcp-over-classic.md) | Use ROSA with Hosted Control Planes | Accepted |
+| [0003](0003-terraform-rhcs-provider.md) | Provision with Terraform and the RHCS provider | Accepted |
+| [0004](0004-layered-stacks-and-state-split.md) | Split infrastructure into lifecycle layers | Accepted |
+| [0005](0005-s3-remote-state-native-locking.md) | Remote state in S3 with native locking | Accepted |
+| [0006](0006-yaml-config-as-code.md) | Configuration as YAML, read by Terraform | Accepted |
+| [0007](0007-coexist-with-existing-rosa.md) | Coexist with the pre-existing ROSA setup | Accepted |
+| [0008](0008-htpasswd-now-oidc-later.md) | htpasswd admin now, SSO later | Accepted |
+| [0009](0009-docs-as-code-techdocs.md) | Docs as code, TechDocs-ready | Accepted |
+| [0010](0010-vpc-module-choice.md) | Use terraform-aws-modules/vpc | Accepted |
+| [0011](0011-ci-cd-platform.md) | CI/CD platform | Proposed |
+| [0012](0012-repository-strategy.md) | Repository strategy for IDP projects | Proposed |
+| [0013](0013-workstation-platform-support.md) | Support macOS, Linux and Windows via WSL2 | Accepted |
+| [0014](0014-git-workflow-conventional-commits.md) | Git workflow: Conventional Commits, squash merge, signed commits | Accepted |
