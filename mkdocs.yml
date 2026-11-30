@@ -45,6 +45,8 @@ nav:
       - "0012 Repository strategy": adr/0012-repository-strategy.md
       - "0013 Workstation platform support": adr/0013-workstation-platform-support.md
       - "0014 Git workflow and Conventional Commits": adr/0014-git-workflow-conventional-commits.md
+      - "0015 Network address plan": adr/0015-network-address-plan.md
+      - "0016 Cluster sizing and cost": adr/0016-cluster-sizing-and-cost.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md
