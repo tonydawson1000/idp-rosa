@@ -56,5 +56,6 @@ Credentials come from the environment only: `AWS_PROFILE`, `RHCS_CLIENT_ID`, `RH
 
 ## Personas (`.claude/agents/`)
 
-`platform-architect`, `terraform-engineer`, `sre-operator`, `security-reviewer`, `finops-analyst`, `devex-advocate`.
+`platform-architect`, `terraform-engineer`, `sre-operator`, `security-reviewer`, `finops-analyst`, `devex-advocate`,
+`rosa-aws-black-belt-ninja` (read-only ROSA HCP specialist: prerequisites, STS/OIDC, networking, upgrades, failed installs).
 Use the reviewers (security, finops) on any change to IAM, networking or sizing before it is applied.
