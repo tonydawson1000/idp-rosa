@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Single wrapper for every Terraform operation (called by the Makefile, CI and Claude skills).
+# Resolves the remote state bucket/key from config/account.yaml + the current AWS account,
+# so no account-specific values are ever committed.
+#
+# Usage: scripts/tf.sh <init|plan|apply|destroy|output> <stack> [env]
+#   AUTO_APPROVE=1                   skip Terraform's interactive approval (automation only)
+#   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy 10-account-roles / 20-network / 30-cluster-iam
+set -euo pipefail
+
+ACTION="${1:?usage: tf.sh <init|plan|apply|destroy|output> <stack> [env]}"
+STACK="${2:?stack required, e.g. 40-cluster}"
+ENV="${3:-sandbox}"
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DIR="$ROOT/stacks/$STACK"
+ACCOUNT_CFG="$ROOT/config/account.yaml"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+cfg() { awk -v k="$1:" '$1 == k { print $2; exit }' "$ACCOUNT_CFG"; }
+
+[[ -d "$DIR" ]] || die "unknown stack '$STACK' (see stacks/)"
+
+PROJECT="$(cfg project)"
+REGION="$(cfg region)"
+BUCKET_PREFIX="$(cfg bucket_prefix)"
+
+case "$STACK" in
+  00-bootstrap | 10-account-roles) SCOPE="account" ;;
+  *)
+    SCOPE="$ENV"
+    [[ -d "$ROOT/config/$ENV" ]] || die "no config for env '$ENV' (expected config/$ENV/)"
+    ;;
+esac
+
+if [[ "$ACTION" == "destroy" ]]; then
+  case "$STACK" in
+    00-bootstrap) die "refusing to destroy the state bucket stack (see docs/runbooks/bootstrap-new-account.md)" ;;
+    10-* | 20-* | 30-*)
+      [[ "${CONFIRM_FOUNDATION_DESTROY:-}" == "yes" ]] ||
+        die "$STACK is a persistent foundation layer. Re-run with CONFIRM_FOUNDATION_DESTROY=yes if you really mean it."
+      ;;
+  esac
+fi
+
+case "$STACK" in
+  10-* | 30-* | 40-*)
+    [[ -n "${RHCS_CLIENT_ID:-}" && -n "${RHCS_CLIENT_SECRET:-}" ]] ||
+      die "RHCS_CLIENT_ID / RHCS_CLIENT_SECRET (Red Hat service account) must be set for $STACK"
+    ;;
+esac
+
+ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)" ||
+  die "no AWS credentials (set AWS_PROFILE and log in)"
+STATE_BUCKET="${BUCKET_PREFIX}-${ACCOUNT_ID}"
+STATE_KEY="${PROJECT}/${SCOPE}/${STACK}/terraform.tfstate"
+
+export TF_VAR_env="$ENV"
+export TF_VAR_state_bucket="$STATE_BUCKET"
+export TF_IN_AUTOMATION="${TF_IN_AUTOMATION:-}"
+
+tf() { terraform -chdir="$DIR" "$@"; }
+
+tf_init() {
+  if [[ "$STACK" == "00-bootstrap" ]]; then
+    tf init -input=false # local state by design (ADR-0005)
+  else
+    tf init -input=false -reconfigure \
+      -backend-config="$ROOT/backend/common.hcl" \
+      -backend-config="bucket=$STATE_BUCKET" \
+      -backend-config="key=$STATE_KEY" \
+      -backend-config="region=$REGION"
+  fi
+}
+
+approve_flag() { [[ "${AUTO_APPROVE:-}" == "1" ]] && echo "-auto-approve" || true; }
+
+echo ">> $ACTION $STACK (env=$ENV, scope=$SCOPE, account=${ACCOUNT_ID:0:4}****, region=$REGION)"
+
+case "$ACTION" in
+  init) tf_init ;;
+  plan)
+    tf_init
+    tf plan -input=false -out=tfplan
+    ;;
+  apply)
+    tf_init
+    # shellcheck disable=SC2046
+    tf apply -input=false $(approve_flag)
+    ;;
+  destroy)
+    tf_init
+    # shellcheck disable=SC2046
+    tf destroy -input=false $(approve_flag)
+    ;;
+  output)
+    tf_init >/dev/null
+    tf output
+    ;;
+  *) die "unknown action '$ACTION'" ;;
+esac

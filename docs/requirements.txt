@@ -1,0 +1,4 @@
+# Docs toolchain (TechDocs-compatible). Install on any OS: pipx install mkdocs && pipx inject mkdocs -r docs/requirements.txt
+# See docs/getting-started/workstation-setup.md
+mkdocs==1.6.1
+mkdocs-techdocs-core==1.7.1

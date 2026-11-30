@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp-rosa/network.schema.json",
+  "title": "idp-rosa network configuration (per environment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "vpc_cidr",
+    "availability_zones",
+    "private_subnet_cidrs",
+    "public_subnet_cidrs",
+    "single_nat_gateway",
+    "flow_logs"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "vpc_cidr": {
+      "$ref": "#/$defs/cidr"
+    },
+    "availability_zones": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2}-[a-z]+-[0-9][a-z]$"
+      }
+    },
+    "private_subnet_cidrs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/cidr"
+      }
+    },
+    "public_subnet_cidrs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/cidr"
+      }
+    },
+    "single_nat_gateway": {
+      "type": "boolean"
+    },
+    "tags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "flow_logs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "traffic_type",
+        "retention_days"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "traffic_type": {
+          "type": "string",
+          "enum": [
+            "ALL",
+            "ACCEPT",
+            "REJECT"
+          ]
+        },
+        "retention_days": {
+          "type": "integer",
+          "enum": [
+            1,
+            3,
+            5,
+            7,
+            14,
+            30,
+            60,
+            90,
+            120,
+            150,
+            180,
+            365,
+            400,
+            545,
+            731,
+            1096,
+            1827,
+            2192,
+            2557,
+            2922,
+            3288,
+            3653
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "cidr": {
+      "type": "string",
+      "pattern": "^([0-9]{1,3}\\.){3}[0-9]{1,3}/[0-9]{1,2}$"
+    }
+  }
+}

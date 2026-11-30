@@ -1,0 +1,9 @@
+# Changelog
+
+All notable changes to this repository, generated from [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make changelog` (see `docs/contributing.md`).
+
+## 2026-11
+
+- **feat(repo):** scaffold ROSA HCP platform with Terraform, docs and Claude tooling
+- **chore(repo):** initialize repository

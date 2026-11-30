@@ -1,0 +1,53 @@
+site_name: idp-rosa
+site_description: Terraform-managed ROSA HCP clusters for the internal developer platform
+docs_dir: docs
+strict: true
+exclude_docs: |
+  CLAUDE.md
+
+plugins:
+  - techdocs-core
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Workstation setup: getting-started/workstation-setup.md
+      - AWS account prerequisites: getting-started/aws-account-prerequisites.md
+      - First deployment: getting-started/first-deployment.md
+  - Contributing: contributing.md
+  - Changelog: changelog.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - Configuration reference: configuration.md
+      - Security scan exceptions: architecture/security-exceptions.md
+  - Runbooks:
+      - Bootstrap a new account: runbooks/bootstrap-new-account.md
+      - Foundation up: runbooks/foundation-up.md
+      - Cluster up (start of day): runbooks/cluster-up.md
+      - Cluster down (end of day): runbooks/cluster-down.md
+      - Break-glass access: runbooks/break-glass-access.md
+      - Cost check: runbooks/cost-check.md
+      - Orphan cleanup: runbooks/orphan-cleanup.md
+  - Decisions (ADRs):
+      - Index: adr/index.md
+      - "0000 Template": adr/0000-template.md
+      - "0001 Record architecture decisions": adr/0001-record-architecture-decisions.md
+      - "0002 ROSA HCP over Classic": adr/0002-rosa-hcp-over-classic.md
+      - "0003 Terraform + RHCS provider": adr/0003-terraform-rhcs-provider.md
+      - "0004 Layered stacks and state split": adr/0004-layered-stacks-and-state-split.md
+      - "0005 S3 remote state, native locking": adr/0005-s3-remote-state-native-locking.md
+      - "0006 YAML configuration as code": adr/0006-yaml-config-as-code.md
+      - "0007 Coexist with existing ROSA": adr/0007-coexist-with-existing-rosa.md
+      - "0008 htpasswd now, OIDC later": adr/0008-htpasswd-now-oidc-later.md
+      - "0009 Docs as code, TechDocs-ready": adr/0009-docs-as-code-techdocs.md
+      - "0010 VPC module choice": adr/0010-vpc-module-choice.md
+      - "0011 CI/CD platform": adr/0011-ci-cd-platform.md
+      - "0012 Repository strategy": adr/0012-repository-strategy.md
+      - "0013 Workstation platform support": adr/0013-workstation-platform-support.md
+      - "0014 Git workflow and Conventional Commits": adr/0014-git-workflow-conventional-commits.md
+  - Reference (generated):
+      - 00-bootstrap: reference/00-bootstrap.md
+      - 10-account-roles: reference/10-account-roles.md
+      - 20-network: reference/20-network.md
+      - 30-cluster-iam: reference/30-cluster-iam.md
+      - 40-cluster: reference/40-cluster.md

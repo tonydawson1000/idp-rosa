@@ -1,0 +1,21 @@
+# Backstage software catalog entry (ADR-0009). Lets a future IDP portal discover this
+# component and render docs/ via TechDocs with no changes to the repo.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: idp-rosa
+  title: ROSA HCP platform clusters
+  description: Terraform-managed Red Hat OpenShift Service on AWS (HCP) clusters for the internal developer platform.
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+  tags:
+    - terraform
+    - rosa
+    - openshift
+    - aws
+    - platform-engineering
+spec:
+  type: infrastructure
+  lifecycle: experimental
+  owner: platform-engineering # placeholder group name: change to your Backstage group
+  system: internal-developer-platform
