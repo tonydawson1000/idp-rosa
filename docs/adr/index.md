@@ -19,3 +19,5 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0012](0012-repository-strategy.md) | Repository strategy for IDP projects | Proposed |
 | [0013](0013-workstation-platform-support.md) | Support macOS, Linux and Windows via WSL2 | Accepted |
 | [0014](0014-git-workflow-conventional-commits.md) | Git workflow: Conventional Commits, squash merge, signed commits | Accepted |
+| [0015](0015-network-address-plan.md) | Allocate cluster networks from a hierarchical, non-overlapping address plan | Proposed |
+| [0016](0016-cluster-sizing-and-cost.md) | Size ROSA HCP clusters for minimum cost until the IDP is a production product | Accepted |
