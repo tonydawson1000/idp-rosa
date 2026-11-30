@@ -5,5 +5,6 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-11
 
+- **fix(scripts):** print ruleset id once in github-settings
 - **feat(repo):** scaffold ROSA HCP platform with Terraform, docs and Claude tooling
 - **chore(repo):** initialize repository

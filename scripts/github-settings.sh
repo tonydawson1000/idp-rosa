@@ -21,7 +21,11 @@ gh api "repos/$REPO" --jq '{visibility, allow_squash_merge, allow_merge_commit, 
   squash_merge_commit_title, squash_merge_commit_message, delete_branch_on_merge}'
 
 RULESET_ID="$(gh api "repos/$REPO/rulesets" --jq '.[] | select(.name == "main") | .id' 2>/dev/null || true)"
-echo "-- ruleset 'main': ${RULESET_ID:+exists (id $RULESET_ID)}${RULESET_ID:-not present}"
+if [[ -n "$RULESET_ID" ]]; then
+  echo "-- ruleset 'main': exists (id $RULESET_ID)"
+else
+  echo "-- ruleset 'main': not present"
+fi
 
 cat <<'EOF'
 
