@@ -208,6 +208,7 @@ Credentials are set with environment variables in the shell, the same on every p
 ```bash
 export AWS_PROFILE=<profile>
 export RHCS_CLIENT_ID=<id> RHCS_CLIENT_SECRET=<secret>
+export TF_VAR_budget_alert_emails='["<team mailbox>"]'
 ```
 
 | Login | macOS / Linux desktop | WSL, SSH sessions, containers |

@@ -50,6 +50,10 @@ case "$STACK" in
     ;;
 esac
 
+if [[ "$STACK" == 10-* && "$ACTION" =~ ^(plan|apply)$ && -z "${TF_VAR_budget_alert_emails:-}" ]]; then
+  die "TF_VAR_budget_alert_emails must be set for $STACK (kept out of git), e.g. export TF_VAR_budget_alert_emails='[\"team@example.com\"]'"
+fi
+
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)" ||
   die "no AWS credentials (set AWS_PROFILE and log in)"
 STATE_BUCKET="${BUCKET_PREFIX}-${ACCOUNT_ID}"

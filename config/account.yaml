@@ -21,13 +21,19 @@ account_roles:
   # (that prefix belongs to the pre-existing, CLI-built ROSA setup in this account).
   prefix: idp
 
+# Account-wide AWS Budget (ADR-0017). Alerts only; it never stops anything.
+# Alert recipients are NOT stored here (public repo): set TF_VAR_budget_alert_emails in your environment,
+# e.g. export TF_VAR_budget_alert_emails='["platform-team@example.com"]'
 budget:
-  monthly_limit_usd: null # REQUIRED before applying 10-account-roles
-  alert_thresholds_percent: [50, 80, 100]
-  alert_emails: [] # REQUIRED before applying 10-account-roles
+  monthly_limit_usd: 1500 # rosa-demo1 (~$1,000) + sandbox AWS-side (~$155) + ~25% headroom; revisit for platform/workloads
+  alert_thresholds_percent: [50, 80, 100] # on actual spend
+  forecast_alert_percent: 100 # warn when month-end forecast exceeds this % of the limit
+  # false = measure gross usage BEFORE credits. The account is currently fully credit-covered, so a
+  # net-of-credits budget would read $0 and never alert.
+  include_credits: false
 
 tags:
   project: idp-rosa
-  owner: "" # REQUIRED
-  cost-center: "" # REQUIRED
+  owner: platform-engineering # a team, not a person (public repo; survives people moving on)
+  cost-center: idp-poc # placeholder until finance provides a real code
   managed-by: terraform

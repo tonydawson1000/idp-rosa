@@ -47,6 +47,7 @@ nav:
       - "0014 Git workflow and Conventional Commits": adr/0014-git-workflow-conventional-commits.md
       - "0015 Network address plan": adr/0015-network-address-plan.md
       - "0016 Cluster sizing and cost": adr/0016-cluster-sizing-and-cost.md
+      - "0017 Budget alerting": adr/0017-budget-alerting.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md

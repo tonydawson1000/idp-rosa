@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-11
 
+- **feat(config)!:** configure sandbox network, cluster sizing and account budget
 - **docs(adr):** add network address plan and cluster sizing decisions
 - **feat(claude):** add rosa-aws-black-belt-ninja agent
 - **fix(scripts):** print ruleset id once in github-settings

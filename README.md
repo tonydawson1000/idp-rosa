@@ -23,6 +23,7 @@ Works on macOS, Linux and Windows (via WSL2). Set up tools first: `docs/getting-
 ```bash
 export AWS_PROFILE=<profile>
 export RHCS_CLIENT_ID=<id> RHCS_CLIENT_SECRET=<secret>   # Red Hat service account
+export TF_VAR_budget_alert_emails='["<team mailbox>"]'   # budget alerts, kept out of git
 
 make preflight          # read-only checks, lists any REQUIRED config still unset
 make bootstrap          # once per AWS account
