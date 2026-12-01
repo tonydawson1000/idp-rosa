@@ -13,7 +13,7 @@ TF := scripts/tf.sh
 .DEFAULT_GOAL := help
 .PHONY: help preflight bootstrap init plan apply destroy output \
         foundation-plan foundation-up cluster-plan cluster-up cluster-down \
-        status cost-check fmt validate lint docs docs-serve \
+        status cost-check fmt validate lint docs docs-serve diagrams \
         hooks changelog changelog-check git-host-settings
 
 help: ## Show this help
@@ -99,6 +99,13 @@ docs: ## Regenerate terraform-docs reference pages and build the docs site (stri
 
 docs-serve: ## Preview the docs site locally
 	@mkdocs serve
+
+diagrams: ## Regenerate architecture diagrams (needs python3 + Graphviz; local venv .venv-diagrams)
+	@command -v dot >/dev/null || { echo "Graphviz 'dot' not found, see scripts/diagrams/requirements.txt"; exit 1; }
+	@test -x .venv-diagrams/bin/python || python3 -m venv .venv-diagrams
+	@.venv-diagrams/bin/pip install -q --disable-pip-version-check -r scripts/diagrams/requirements.txt
+	@.venv-diagrams/bin/python scripts/diagrams/target_state.py
+	@echo "Wrote docs/architecture/img/target-state.png"
 
 _need-stack:
 	@test -n "$(STACK)" || { echo "STACK is required, one of: $(ALL_STACKS)"; exit 1; }

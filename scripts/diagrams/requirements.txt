@@ -1,0 +1,3 @@
+# Diagram-as-code toolchain (`make diagrams`). Also needs Graphviz (`dot`) on PATH:
+# macOS: brew install graphviz | Debian/Ubuntu/WSL2: sudo apt-get install -y graphviz | Fedora: sudo dnf install -y graphviz
+diagrams==0.25.1

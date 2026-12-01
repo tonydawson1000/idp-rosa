@@ -1,5 +1,8 @@
 # Architecture overview
 
+This page explains how the layers fit together. For the end state we are building towards (platform,
+workloads and sandbox clusters) and what is done so far, see [Target state](target-state.md).
+
 ## Layers
 
 The platform is split into independently-applied Terraform **stacks**, ordered by how often they change
