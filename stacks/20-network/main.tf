@@ -30,6 +30,12 @@ module "vpc" {
   flow_log_traffic_type                           = local.network.flow_logs.traffic_type
   flow_log_cloudwatch_log_group_retention_in_days = local.network.flow_logs.retention_days
   flow_log_max_aggregation_interval               = 600
+  # Only VPC Flow Logs acting for this account may assume the role (confused-deputy protection).
+  flow_log_cloudwatch_iam_role_conditions = [{
+    test     = "StringEquals"
+    variable = "aws:SourceAccount"
+    values   = [data.aws_caller_identity.current.account_id]
+  }]
 
   # Subnet role tags used by OpenShift ingress to place load balancers.
   public_subnet_tags  = { "kubernetes.io/role/elb" = "1" }
@@ -37,3 +43,5 @@ module "vpc" {
 
   depends_on = [terraform_data.config_guard]
 }
+
+data "aws_caller_identity" "current" {}

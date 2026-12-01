@@ -10,10 +10,10 @@ locals {
   cluster    = yamldecode(file("${local.config_dir}/${var.env}/cluster.yaml"))
 
   tags = merge(local.account.tags, {
-    environment = var.env
-    cluster     = local.cluster.cluster_name
-    stack       = "30-cluster-iam"
-    ttl         = "persistent"
+    env     = var.env
+    cluster = local.cluster.cluster_name
+    stack   = "30-cluster-iam"
+    ttl     = "persistent"
   })
 }
 

@@ -79,21 +79,25 @@ tf_init() {
 
 approve_flag() { [[ "${AUTO_APPROVE:-}" == "1" ]] && echo "-auto-approve" || true; }
 
-echo ">> $ACTION $STACK (env=$ENV, scope=$SCOPE, account=${ACCOUNT_ID:0:4}****, region=$REGION)"
+echo ">> $ACTION $STACK (env=$ENV, scope=$SCOPE, profile=${AWS_PROFILE:-default}, region=$REGION)"
 
 case "$ACTION" in
   init) tf_init ;;
   plan)
     tf_init
+    # The saved plan holds variable values (e.g. budget emails) in plain text. It is gitignored
+    # and removed by the next apply/destroy of this stack.
     tf plan -input=false -out=tfplan
     ;;
   apply)
     tf_init
+    rm -f "$DIR/tfplan" # stale once we apply; don't leave variable values lying around
     # shellcheck disable=SC2046
     tf apply -input=false $(approve_flag)
     ;;
   destroy)
     tf_init
+    rm -f "$DIR/tfplan"
     # shellcheck disable=SC2046
     tf destroy -input=false $(approve_flag)
     ;;
