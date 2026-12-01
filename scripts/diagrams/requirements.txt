@@ -1,3 +1,4 @@
-# Diagram-as-code toolchain (`make diagrams`). Also needs Graphviz (`dot`) on PATH:
-# macOS: brew install graphviz | Debian/Ubuntu/WSL2: sudo apt-get install -y graphviz | Fedora: sudo dnf install -y graphviz
+# Diagram-as-code toolchain (`make diagrams`). Also needs Graphviz (`dot`) on PATH; icons are AWS's official package,
+# downloaded and checksum-verified by the script into .cache/aws-icons/ (git-ignored).
+# macOS: brew install graphviz | Debian/Ubuntu/WSL2: sudo apt-get install -y graphviz python3-venv | Fedora: sudo dnf install -y graphviz
 diagrams==0.25.1

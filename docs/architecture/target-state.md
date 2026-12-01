@@ -7,8 +7,17 @@ networking, sizing or adding an environment. The detailed reasoning lives in the
 ![Target state of the ROSA HCP installs in the ROSATrial account](img/target-state.png)
 
 The diagram is generated from code: `scripts/diagrams/target_state.py`, using the open-source
-[`diagrams`](https://diagrams.mingrammer.com/) library with the official AWS architecture icons. To change
-it, edit the script and run `make diagrams` (see [Updating the diagram](#updating-the-diagram)).
+[`diagrams`](https://diagrams.mingrammer.com/) library and AWS's official
+[Architecture Icons](https://aws.amazon.com/architecture/icons/) package, including the Red Hat OpenShift Service on
+AWS icon. To change it, edit the script and run `make diagrams` (see [Updating the diagram](#updating-the-diagram)).
+
+| In the diagram | Meaning |
+|---|---|
+| Red line | A hosted control plane reaching its cluster's workers through a VPC endpoint (AWS PrivateLink) |
+| Dark line | Provisioning: Terraform drives Red Hat (through the RHCS service account) and AWS |
+| Dotted grey line | Cluster traffic: ingress load balancer → workers, workers → NAT gateway → internet |
+| Blue line | Developers reaching Developer Hub on the `platform` cluster |
+| Grey dashed box | Not part of a cluster VPC: flow logs, a possible future Transit Gateway, and the pre-existing `rosa-demo1` |
 
 ## What we want
 
@@ -51,8 +60,9 @@ in the account untouched ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md))
 | Repo, stacks, config, docs, guardrails | Done |
 | `sandbox` config (network, sizing, version) and account budget | Done |
 | Elastic IP quota raised to 10 in `eu-west-2` (needed for the third NAT gateway) | Done |
-| `00-bootstrap` (state bucket) | Planned, not applied yet |
-| Foundation (`10`, `20`, `30`) and `sandbox` cluster (`40`) | Not started |
+| `00-bootstrap` (state bucket) | Applied |
+| Foundation (`10`, `20`, `30`) for `sandbox` | Applied |
+| `sandbox` cluster (`40`): full up, verify, down cycle | Proven (about 16 minutes up, 14 down); cycled daily |
 | `platform` and `workloads` environments (`config/platform/`, `config/workloads/`) | Not started |
 
 Keep this table current when a layer is applied or an environment is added.
@@ -77,25 +87,33 @@ These are drawn as options or marked "to confirm" in the diagram. Each needs a d
 
 Change the diagram whenever an ADR, the address plan or the sizing changes.
 
-1. Install Graphviz once (`dot` must be on `PATH`):
+1. Install Graphviz and Python's venv support once (`dot` must be on `PATH`). On Windows, run these inside the
+   WSL2 Ubuntu terminal:
 
     ```bash
     # macOS
     brew install graphviz
     # Debian, Ubuntu, WSL2
-    sudo apt-get install -y graphviz
-    # Fedora
+    sudo apt-get install -y graphviz python3-venv
+    # Fedora, RHEL
     sudo dnf install -y graphviz
     ```
 
 2. Edit `scripts/diagrams/target_state.py`.
-3. Regenerate the image. The first run creates a local virtualenv `.venv-diagrams/` (git-ignored) with the
-   pinned `diagrams` version from `scripts/diagrams/requirements.txt`:
+3. Regenerate the image:
 
     ```bash
     make diagrams
     ```
 
+    The first run creates a local virtualenv `.venv-diagrams/` with the pinned `diagrams` version from
+    `scripts/diagrams/requirements.txt`. It also downloads AWS's icon package once (about 14 MB), checks it
+    against the SHA-256 pinned in the script and caches it in `.cache/aws-icons/`. Both folders are git-ignored:
+    AWS's icon terms allow using the icons in diagrams, not redistributing them, so the icons are never committed.
+
 4. Check `docs/architecture/img/target-state.png`, then commit the script and the image together.
 
-Never put account ids, emails or other private values in the diagram: the repo is public.
+To move to a newer icon release, update `ICON_RELEASE`, `ICON_URL` and `ICON_SHA256` in the script (the URL is on
+the [Architecture Icons](https://aws.amazon.com/architecture/icons/) page) and check that every icon path still exists.
+
+Never put account ids, emails or other private values in the diagram: treat the repo as readable by anyone.
