@@ -18,6 +18,7 @@ nav:
   - Changelog: changelog.md
   - Architecture:
       - Overview: architecture/overview.md
+      - Target state: architecture/target-state.md
       - Configuration reference: configuration.md
       - Security scan exceptions: architecture/security-exceptions.md
   - Runbooks:

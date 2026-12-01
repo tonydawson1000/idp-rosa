@@ -31,3 +31,8 @@ site/
 
 # Claude local-only settings
 .claude/settings.local.json
+
+# Diagram toolchain virtualenv (make diagrams)
+.venv-diagrams/
+__pycache__/
+.cache/
