@@ -3,6 +3,10 @@
 All notable changes to this repository, generated from [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make changelog` (see `docs/contributing.md`).
 
+## 2026-12
+
+- **fix(network):** tag resources with env and scope flow-log role trust
+
 ## 2026-11
 
 - **feat(config)!:** configure sandbox network, cluster sizing and account budget
