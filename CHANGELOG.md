@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(scripts):** list all untagged instances and label EIPs and load balancers in cost-check
 - **fix(network):** tag resources with env and scope flow-log role trust
 
 ## 2026-11
