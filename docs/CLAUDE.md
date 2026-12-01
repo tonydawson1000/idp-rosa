@@ -7,6 +7,11 @@
 - Never include account ids, secrets, personal emails or real credentials. Use placeholders like `<profile>`.
 - Don't record prices or dates that go stale. Link to the source instead.
 - Link to ADRs for the *why* instead of repeating rationale.
+- **Every OS:** instructions must work on macOS, Linux and Windows (WSL2) ([ADR-0013](adr/0013-workstation-platform-support.md)).
+  Commands are bash; where a step differs per platform, give all three. No macOS-only or GNU-only flags.
+- **No git provider names:** say "the git host" or "the git repo" ([ADR-0018](adr/0018-git-host-neutral-workflow.md)).
+  The one exception is the "Git host CLI and signing key" section of `getting-started/workstation-setup.md`.
+  Links to upstream projects' source or release pages are fine.
 
 ## ADRs (`docs/adr/`)
 

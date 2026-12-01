@@ -14,7 +14,7 @@ TF := scripts/tf.sh
 .PHONY: help preflight bootstrap init plan apply destroy output \
         foundation-plan foundation-up cluster-plan cluster-up cluster-down \
         status cost-check fmt validate lint docs docs-serve \
-        hooks changelog changelog-check github-settings
+        hooks changelog changelog-check git-host-settings
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make <target> [ENV=sandbox] [STACK=..]\n\n"} \
@@ -67,7 +67,7 @@ status: ## Show cluster outputs and ROSA cluster list (read-only)
 cost-check: ## Inventory of billable resources still running (read-only)
 	@scripts/cost-check.sh
 
-## ---- Git workflow (ADR-0014) ---------------------------------------------
+## ---- Git workflow (ADR-0018) ---------------------------------------------
 hooks: ## Install pre-commit + commit-msg (Conventional Commits) git hooks
 	@pre-commit install
 
@@ -77,8 +77,8 @@ changelog: ## Regenerate CHANGELOG.md from main + this branch's PR title (TITLE=
 changelog-check: ## Fail if CHANGELOG.md is out of date (what the PR check runs)
 	@CHECK=1 scripts/changelog.sh "$(TITLE)"
 
-github-settings: ## Show GitHub merge settings + main ruleset vs .github/ (APPLY=1 to apply)
-	@APPLY=$(APPLY) scripts/github-settings.sh
+git-host-settings: ## Show the git host's merge settings + main protection (APPLY=1 to apply)
+	@APPLY=$(APPLY) scripts/git-host-settings.sh
 
 ## ---- Quality & docs -------------------------------------------------------
 fmt: ## terraform fmt all stacks

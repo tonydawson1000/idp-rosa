@@ -28,7 +28,7 @@ make cost-check status             # read-only
 Shell: bash everywhere. macOS/Linux natively, Windows via WSL2 only (ADR-0013). Keep scripts POSIX-friendly bash 3.2+
 (macOS default) and portable across BSD/GNU tools: no `sed -i`, no GNU-only flags.
 Credentials and private values come from the environment only: `AWS_PROFILE`, `RHCS_CLIENT_ID`, `RHCS_CLIENT_SECRET`,
-`TF_VAR_budget_alert_emails` (the repo is public: never commit emails or other personal data).
+`TF_VAR_budget_alert_emails` (treat the git repo as readable by anyone: never commit emails or other personal data).
 
 ## Hard rules
 
@@ -42,7 +42,8 @@ Credentials and private values come from the environment only: `AWS_PROFILE`, `R
   and `docs/configuration.md` in the same change.
 - A significant decision (new tool/provider, layout, security posture, cost) needs an ADR: use the `new-adr` skill.
 - Don't invent sizes, versions, budgets or emails. Values marked `# REQUIRED` are the user's to supply.
-- Git (ADR-0014): never commit to `main`. Branch as `<type>/<short-desc>`. Commit only when asked.
+- Git (ADR-0018): never commit to `main`. Branch as `<type>/<short-desc>`. Commit only when asked.
+  Host-neutral: say "the git host" or "the git repo", never a provider name, except in the adapter files ADR-0018 lists.
   Messages and PR titles are Conventional Commits with a **required scope** from: `bootstrap account-roles network
   cluster-iam cluster config scripts docs adr claude repo ci deps changelog`. Lowercase imperative subject, `!` for breaking
   (destroys/replaces a persistent resource, incompatible config schema, changed state keys). Commits are SSH-signed.

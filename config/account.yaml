@@ -22,7 +22,7 @@ account_roles:
   prefix: idp
 
 # Account-wide AWS Budget (ADR-0017). Alerts only; it never stops anything.
-# Alert recipients are NOT stored here (public repo): set TF_VAR_budget_alert_emails in your environment,
+# Alert recipients are NOT stored here (no personal data in git): set TF_VAR_budget_alert_emails in your environment,
 # e.g. export TF_VAR_budget_alert_emails='["platform-team@example.com"]'
 budget:
   monthly_limit_usd: 1500 # rosa-demo1 (~$1,000) + sandbox AWS-side (~$155) + ~25% headroom; revisit for platform/workloads
@@ -34,6 +34,6 @@ budget:
 
 tags:
   project: idp-rosa
-  owner: platform-engineering # a team, not a person (public repo; survives people moving on)
+  owner: platform-engineering # a team, not a person (no personal data in git; survives people moving on)
   cost-center: idp-poc # placeholder until finance provides a real code
   managed-by: terraform

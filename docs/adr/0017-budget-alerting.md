@@ -33,7 +33,7 @@ Chosen option: **2**.
 | Limit | **$1,500/month** | `rosa-demo1` ≈ $1,000 + sandbox AWS-side ≈ $155 + ~25% headroom. Revisit when `platform`/`workloads` are built |
 | Cost basis | Gross: `include_credits: false` (credits and refunds excluded) | A net budget reads $0 while credits last and would never alert |
 | Alerts | 50 / 80 / 100% of **actual**, 100% **forecast** | The forecast alert warns before the limit is reached |
-| Recipients | `TF_VAR_budget_alert_emails` (JSON list, 1-10 addresses), a **shared team mailbox** | Public repo; a team mailbox survives people moving on |
+| Recipients | `TF_VAR_budget_alert_emails` (JSON list, 1-10 addresses), a **shared team mailbox** | No personal data in the repo; a team mailbox survives people moving on |
 | Tags | `owner: platform-engineering`, `cost-center: idp-poc` | Team, not a person; placeholder until finance provides a code. Changing tags is in-place, with no rebuild |
 
 ### Consequences

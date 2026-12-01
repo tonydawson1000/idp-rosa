@@ -26,7 +26,7 @@ not in PowerShell.
 | pre-commit, tflint, terraform-docs, trivy | Quality gates (`make lint`, `make docs`) | latest |
 | MkDocs + techdocs-core | Docs site (`make docs`) | as in `docs/requirements.txt` |
 | git-cliff | Changelog (`make changelog`) | 2.14.2 (matches CI) |
-| GitHub CLI (`gh`) | PRs, repo settings | latest |
+| Git host CLI (optional) | Opening PRs, `make git-host-settings` ([below](#git-host-cli-and-signing-key)) | latest |
 
 ---
 
@@ -54,7 +54,7 @@ Browser logins work differently in WSL. See [Logging in](#logging-in).
 ```bash
 # Basics (git and make come with the Xcode command line tools)
 xcode-select --install 2>/dev/null || true
-brew install jq pipx gh
+brew install jq pipx
 pipx ensurepath
 
 # Terraform at the version pinned in .terraform-version
@@ -121,7 +121,7 @@ unzip -q /tmp/awscliv2.zip -d /tmp && sudo /tmp/aws/install --update
 ### 5. rosa and oc
 
 ```bash
-# rosa (GitHub release: rosa-linux.tar.gz = x86_64, rosa-linux-arm64.tar.gz = arm64)
+# rosa (upstream release: rosa-linux.tar.gz = x86_64, rosa-linux-arm64.tar.gz = arm64)
 ROSA_ASSET=$([ "$ARCH" = arm64 ] && echo rosa-linux-arm64.tar.gz || echo rosa-linux.tar.gz)
 curl -sSL "https://github.com/openshift/rosa/releases/latest/download/${ROSA_ASSET}" | tar -xz -C ~/.local/bin rosa
 
@@ -149,11 +149,11 @@ pipx install pre-commit
 
 !!! note "Piping installers into a shell"
     The tflint and trivy commands run the vendors' official install scripts. If your organisation doesn't allow
-    `curl | sh`, download the release archive from the project's GitHub releases page and check its checksum instead.
+    `curl | sh`, download the release archive from the project's releases page and check its checksum instead.
 
 ---
 
-## All platforms: docs, changelog, GitHub CLI and git hooks
+## All platforms: docs, changelog and git hooks
 
 ```bash
 pipx install mkdocs && pipx inject mkdocs -r docs/requirements.txt
@@ -161,13 +161,10 @@ pipx install git-cliff==2.14.2
 make hooks                  # run from the repo root: installs pre-commit AND commit-msg hooks
 ```
 
-GitHub CLI: `brew install gh` (macOS). On Linux/WSL, follow the [official packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md).
-Then run `gh auth login`.
-
 ## All platforms: signed commits (SSH)
 
-Commits must be signed ([ADR-0014](../adr/0014-git-workflow-conventional-commits.md)). SSH signing reuses an SSH key,
-so you don't need GPG:
+Commits must be signed ([ADR-0018](../adr/0018-git-host-neutral-workflow.md)). SSH signing reuses an SSH key,
+so you don't need GPG. This part is the same on every git host:
 
 ```bash
 ssh-keygen -t ed25519 -C "git-signing" -f ~/.ssh/id_ed25519_signing    # skip if you already have a signing key
@@ -175,26 +172,45 @@ git config --global gpg.format ssh
 git config --global user.signingkey ~/.ssh/id_ed25519_signing.pub
 git config --global commit.gpgsign true
 git config --global tag.gpgsign true
-
-# Register the PUBLIC key on GitHub as a *Signing Key* (separate from authentication keys)
-gh auth refresh -h github.com -s admin:ssh_signing_key
-gh ssh-key add ~/.ssh/id_ed25519_signing.pub --type signing --title "$(hostname) signing"
 ```
 
-Optional: verify signatures locally.
+Verify signatures locally:
 
 ```bash
+mkdir -p ~/.config/git
 echo "$(git config user.email) $(cat ~/.ssh/id_ed25519_signing.pub)" >> ~/.config/git/allowed_signers
 git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
 git log --show-signature -1
 ```
 
-On GitHub, signed commits show as **Verified**. Squash merges made in the GitHub UI are signed by GitHub.
+## Git host CLI and signing key
+
+This is the only page section that depends on which git host holds the repository
+([ADR-0018](../adr/0018-git-host-neutral-workflow.md)). Everything else in these docs works with any host.
+
+**What you need from the host, whichever it is:**
+
+1. Your SSH **public** signing key (`~/.ssh/id_ed25519_signing.pub`) registered in your profile as a *signing*
+   key, if the host verifies signatures.
+2. Optionally, the host's CLI, logged in, for opening pull requests from the terminal and for `make git-host-settings`.
+
+**Current host: GitHub.** Install the CLI with `brew install gh` on macOS, or from the
+[official Linux packages](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) on Linux and WSL2. Then:
+
+```bash
+gh auth login
+gh auth refresh -h github.com -s admin:ssh_signing_key
+gh ssh-key add ~/.ssh/id_ed25519_signing.pub --type signing --title "$(hostname) signing"
+```
+
+Signed commits show as **Verified** there, and squash merges made in its web UI are signed by the host.
+
+When the repository moves host, replace this section (and the adapter files listed in ADR-0018), nothing else.
 
 ## Verify
 
 ```bash
-for t in git make jq gh terraform aws rosa oc tflint terraform-docs trivy pre-commit mkdocs git-cliff; do
+for t in git make jq terraform aws rosa oc tflint terraform-docs trivy pre-commit mkdocs git-cliff; do
   printf '%-15s' "$t"; command -v "$t" >/dev/null && echo ok || echo MISSING
 done
 terraform version           # must match .terraform-version

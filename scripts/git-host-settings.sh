@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# GitHub repository settings as code (ADR-0014): squash-merge only + the `main` ruleset
-# from .github/rulesets/main.json.
+# Git host settings as code: squash-merge only + `main` protection (ADR-0018).
+# This is a GIT HOST ADAPTER file (ADR-0018): it holds the current host's API calls. When the host
+# changes, replace this script's body and keep its name, usage and `make git-host-settings` target.
+# Current host: GitHub (uses the `gh` CLI and .github/rulesets/main.json).
 #
 # Usage:
-#   scripts/github-settings.sh            # read-only: show current settings and what would change
-#   APPLY=1 scripts/github-settings.sh    # apply (needs repo admin; uses your gh login)
+#   scripts/git-host-settings.sh            # read-only: show current settings and what would change
+#   APPLY=1 scripts/git-host-settings.sh    # apply (needs repo admin; uses your host CLI login)
 #   REPO=owner/name                       # override the repo (default: this checkout's GitHub repo)
 #
 # Apply the ruleset only AFTER main has its first commit and the PR checks have run once,

@@ -11,7 +11,7 @@ How do people log in to the sandbox cluster?
 ## Considered options
 
 1. **htpasswd cluster-admin now, SSO (OIDC) identity provider in a later phase**
-2. GitHub OAuth now
+2. Git host OAuth now
 3. Corporate OIDC now
 
 ## Decision outcome

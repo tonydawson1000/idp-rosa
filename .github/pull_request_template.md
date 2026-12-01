@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD041 -- PR template; GitHub supplies the title -->
+<!-- markdownlint-disable MD041 -- PR template; the git host supplies the title -->
 <!--
 PR title = the squash-merge commit on main. It must be a Conventional Commit, e.g.
   feat(cluster): add autoscaling to the default machine pool

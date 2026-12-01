@@ -181,7 +181,7 @@ Red Hat's docs site blocks automated fetching, so the product-doc rows were chec
 - Neutral: the `sandbox` VPC is not deployed today (only `rosa-vpc` and the default VPC exist), so moving it off
   `10.0.0.0/16` costs nothing now. Once a VPC exists, changing `vpc_cidr` **replaces the VPC** (stack `20-network`),
   which requires `make cluster-down` first and `CONFIRM_FOUNDATION_DESTROY=yes`, and is a breaking (`!`) change
-  under [ADR-0014](0014-git-workflow-conventional-commits.md).
+  under [ADR-0018](0018-git-host-neutral-workflow.md).
 - Quota (checked 2026-11-30): `sandbox` + `platform` + `workloads` would take the region to 5/5 VPCs (2 in use:
   `rosa-vpc` and the default VPC). Each environment needs **2 Elastic IPs**: one for its NAT gateway (persistent)
   and one for its cluster's public ingress load balancer (while the cluster is up; observed on `idp-sandbox`,
