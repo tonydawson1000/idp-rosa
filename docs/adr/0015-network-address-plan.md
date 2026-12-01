@@ -183,10 +183,12 @@ Red Hat's docs site blocks automated fetching, so the product-doc rows were chec
   which requires `make cluster-down` first and `CONFIRM_FOUNDATION_DESTROY=yes`, and is a breaking (`!`) change
   under [ADR-0014](0014-git-workflow-conventional-commits.md).
 - Quota (checked 2026-11-30): `sandbox` + `platform` + `workloads` would take the region to 5/5 VPCs (2 in use:
-  `rosa-vpc` and the default VPC). With one NAT gateway each they need 3 Elastic IPs. The EIP quota
-  (`L-0263D0A3`) was raised from 5 to 10 (approved 2026-12-01; 3 used by `rosa-demo1`), so all three fit with
-  4 to spare. Request a VPC quota increase before any fourth cluster. Moving to per-AZ NAT for HA multiplies
-  the EIP need by the AZ count.
+  `rosa-vpc` and the default VPC). Each environment needs **2 Elastic IPs**: one for its NAT gateway (persistent)
+  and one for its cluster's public ingress load balancer (while the cluster is up; observed on `idp-sandbox`,
+  2026-12-01). The EIP quota (`L-0263D0A3`) was raised from 5 to 10 (approved 2026-12-01; 3 used by
+  `rosa-demo1`'s NAT gateways), so all three environments up at once means **9/10**: it fits, with no room for
+  a fourth. Request a VPC quota increase, and more EIPs, before any fourth cluster. Moving to per-AZ NAT for HA
+  multiplies the NAT share of the EIP need by the AZ count.
 - Cost: every VPC has one NAT gateway plus its EIP running 24×7 (about $40/month each in eu-west-2, plus
   $0.05/GB processed), whether or not its cluster is up. Three environments: about $120/month baseline.
 

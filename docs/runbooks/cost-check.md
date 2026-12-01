@@ -4,7 +4,24 @@
 
 - all ROSA clusters, including the pre-existing one
 - running EC2, split into `project=idp-rosa` and everything else
-- NAT gateways, Elastic IPs, load balancers, unattached EBS volumes
+- NAT gateways, Elastic IPs (with what each is attached to), load balancers (with their `project` and cluster
+  name), unattached EBS volumes
+
+Run it with the AWS profile set and `rosa` logged in. The script passes the region from `config/account.yaml`.
+
+## What to expect
+
+| Section | Cluster up | After `make cluster-down` |
+|---|---|---|
+| ROSA clusters | ours plus the pre-existing one | only the pre-existing one |
+| EC2 tagged `project=idp-rosa` | the workers (`<cluster>-workers-*`) | none |
+| EC2 not tagged | the pre-existing cluster's workers | unchanged |
+| NAT gateways | one `idp-rosa` per environment VPC | unchanged (persistent `20-network`) |
+| Elastic IPs | our NAT EIP, plus the ingress load balancer's IP (`Used by: ELB net/...`) | the load balancer's IP is gone |
+| Load balancers | our ingress NLB (`Project: idp-rosa`, `Cluster: <cluster>`) | none of ours |
+| Unattached EBS volumes | none | none |
+
+Anything of ours still listed after `cluster-down` is a possible orphan: see [orphan cleanup](orphan-cleanup.md).
 
 ## Where the money goes (sandbox)
 
