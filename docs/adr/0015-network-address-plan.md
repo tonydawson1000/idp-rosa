@@ -27,7 +27,7 @@ connected privately (peering, Transit Gateway, VPN) without renumbering?
   Getting it wrong means replacing the cluster and the VPC.
 - **Coexistence.** Avoid `10.0.0.0/16` (`rosa-vpc`), `172.31.0.0/16` (default VPC) and every range ROSA or
   OVN-Kubernetes reserves.
-- **Quota reality.** The account allows 5 VPCs (2 used) and 5 Elastic IPs (3 used) in `eu-west-2`.
+- **Quota reality.** The account allows 5 VPCs (2 used) and 10 Elastic IPs (3 used) in `eu-west-2`.
 - **Boring and cheap.** Plain YAML in git ([ADR-0006](0006-yaml-config-as-code.md)), no new paid service
   unless it earns its keep.
 - **Unknown corporate ranges.** The organisation's on-premises and other AWS ranges are not yet known, so
@@ -183,10 +183,10 @@ Red Hat's docs site blocks automated fetching, so the product-doc rows were chec
   which requires `make cluster-down` first and `CONFIRM_FOUNDATION_DESTROY=yes`, and is a breaking (`!`) change
   under [ADR-0014](0014-git-workflow-conventional-commits.md).
 - Quota (checked 2026-11-30): `sandbox` + `platform` + `workloads` would take the region to 5/5 VPCs (2 in use:
-  `rosa-vpc` and the default VPC). With one NAT gateway each they need 3 Elastic IPs, but the EIP quota
-  (`L-0263D0A3`) is 5 with 3 already used by `rosa-demo1`, so **the third VPC's NAT gateway would fail**.
-  Request an EIP increase (for example to 10) before building the third VPC, and a VPC quota increase before
-  any fourth cluster. Moving to per-AZ NAT for HA multiplies the EIP need by the AZ count.
+  `rosa-vpc` and the default VPC). With one NAT gateway each they need 3 Elastic IPs. The EIP quota
+  (`L-0263D0A3`) was raised from 5 to 10 (approved 2026-12-01; 3 used by `rosa-demo1`), so all three fit with
+  4 to spare. Request a VPC quota increase before any fourth cluster. Moving to per-AZ NAT for HA multiplies
+  the EIP need by the AZ count.
 - Cost: every VPC has one NAT gateway plus its EIP running 24×7 (about $40/month each in eu-west-2, plus
   $0.05/GB processed), whether or not its cluster is up. Three environments: about $120/month baseline.
 

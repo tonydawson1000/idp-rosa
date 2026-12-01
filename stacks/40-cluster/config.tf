@@ -16,9 +16,9 @@ locals {
   net_config = yamldecode(file("${local.config_dir}/${var.env}/network.yaml"))
 
   tags = merge(local.account.tags, try(local.cluster.tags, {}), {
-    environment = var.env
-    cluster     = local.cluster.cluster_name
-    stack       = "40-cluster"
+    env     = var.env
+    cluster = local.cluster.cluster_name
+    stack   = "40-cluster"
   })
 }
 

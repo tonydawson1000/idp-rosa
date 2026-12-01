@@ -10,8 +10,8 @@ locals {
   network    = yamldecode(file("${local.config_dir}/${var.env}/network.yaml"))
 
   tags = merge(local.account.tags, try(local.network.tags, {}), {
-    environment = var.env
-    stack       = "20-network"
+    env   = var.env
+    stack = "20-network"
   })
 }
 
