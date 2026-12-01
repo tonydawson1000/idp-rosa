@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(docs):** add target-state architecture diagram
 - **docs(adr):** make the git workflow independent of the git host
 - **fix(scripts):** list all untagged instances and label EIPs and load balancers in cost-check
 - **fix(network):** tag resources with env and scope flow-log role trust
