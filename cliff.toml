@@ -1,4 +1,4 @@
-# git-cliff configuration (ADR-0014): changelog only, no versions or tags.
+# git-cliff configuration (ADR-0018): changelog only, no versions or tags.
 # CHANGELOG.md is generated from the Conventional Commit history of main, newest month first.
 # Regenerate with `make changelog`; the PR check fails if it is out of date.
 
@@ -34,7 +34,8 @@ protect_breaking_commits = true
 sort_commits = "newest"
 topo_order = false
 commit_preprocessors = [
-  # GitHub appends " (#123)" to squash-merge titles; drop it so entries match what the PR check generated.
+  # GIT HOST ADAPTER (ADR-0018): the current host appends " (#123)" to squash-merge titles; drop it so
+  # entries match what the PR check generated. Another host may add a prefix instead: add a pattern here.
   { pattern = '(?m)[ \t]*\(#[0-9]+\)[ \t]*$', replace = "" },
 ]
 commit_parsers = [

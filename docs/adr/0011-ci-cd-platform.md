@@ -7,7 +7,8 @@
 ## Context and problem statement
 
 Cluster up/down is manual today (`make cluster-up` / `make cluster-down`). We want start-of-day and
-end-of-day automation soon, plus plan-on-PR. The code is hosted on GitHub. No CI/CD platform is chosen yet.
+end-of-day automation soon, plus plan-on-PR. The code is in a git repository whose host is expected to
+change ([ADR-0018](0018-git-host-neutral-workflow.md)). No CI/CD platform is chosen yet.
 
 ## Decision drivers
 
@@ -18,7 +19,7 @@ end-of-day automation soon, plus plan-on-PR. The code is hosted on GitHub. No CI
 
 ## Considered options
 
-1. GitHub Actions (scheduled workflows + AWS OIDC)
+1. The git host's built-in CI (scheduled pipelines + AWS OIDC)
 2. HCP Terraform (runs + state)
 3. Another platform (GitLab CI, Jenkins, Tekton / OpenShift Pipelines)
 

@@ -5,7 +5,7 @@
 # Everything else is installed by pre-commit itself.
 #
 # `pre-commit install` installs BOTH the pre-commit and commit-msg hooks (default_install_hook_types).
-# Commit types/scopes (ADR-0014) are also listed in .github/workflows/pr-checks.yml and docs/contributing.md:
+# Commit types/scopes (ADR-0018) are also listed in the PR title check (git host CI, see ADR-0018) and docs/contributing.md:
 # keep all three in sync.
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]

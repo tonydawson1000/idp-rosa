@@ -23,7 +23,7 @@
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| budget\_alert\_emails | Budget alert recipients. Kept out of git (public repo): set TF\_VAR\_budget\_alert\_emails, e.g. '["team@example.com"]'. | `list(string)` | n/a | yes |
+| budget\_alert\_emails | Budget alert recipients. Kept out of git (no personal data in the repo): set TF\_VAR\_budget\_alert\_emails, e.g. '["team@example.com"]'. | `list(string)` | n/a | yes |
 
 ## Outputs
 

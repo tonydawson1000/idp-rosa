@@ -1,6 +1,6 @@
 # 0014 Git workflow: Conventional Commits, squash merge, signed commits
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0018](0018-git-host-neutral-workflow.md)
 - **Date:** 2026-11-30
 - **Deciders:** platform engineering
 

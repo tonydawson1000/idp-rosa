@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Regenerate CHANGELOG.md from the Conventional Commit history of the base branch (ADR-0014),
+# Regenerate CHANGELOG.md from the Conventional Commit history of the base branch (ADR-0018),
 # plus the pending PR title (which becomes the squash-merge commit on main).
 #
 # Usage:
-#   scripts/changelog.sh                    # title taken from the open PR for this branch (gh), if any
+#   scripts/changelog.sh                    # base branch only (no pending PR title)
 #   scripts/changelog.sh "feat(x): thing"   # explicit pending title
 #   CHECK=1 scripts/changelog.sh "<title>"  # CI: fail if CHANGELOG.md is out of date, don't write
 #   BASE_REF=origin/main (default)          # branch whose history is the changelog
@@ -22,8 +22,8 @@ command -v git-cliff >/dev/null || {
   exit 1
 }
 
-if [[ -z "$TITLE" ]] && command -v gh >/dev/null; then
-  TITLE="$(gh pr view --json title --jq .title 2>/dev/null || true)"
+if [[ -z "$TITLE" ]]; then
+  echo "NOTE: no pending PR title given (make changelog TITLE=\"<pr title>\"); generating from the base branch only." >&2
 fi
 
 # Generate from a temporary checkout of the base branch, so feature-branch WIP commits never appear.

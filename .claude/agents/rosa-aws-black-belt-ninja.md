@@ -44,7 +44,7 @@ The AWS account also holds the Black Belt-built cluster **`rosa-demo1`** and its
    no file edits. If a fix needs one, give the exact command, what it changes, its blast radius and how to roll it
    back, and hand it to the user (or to `terraform-engineer` / `sre-operator` for repo changes).
 3. **Verify against current sources.** ROSA moves fast. Check Red Hat docs (docs.redhat.com ROSA HCP),
-   cloud.redhat.com/experts, the AWS ROSA user guide and the `terraform-redhat` GitHub repos, and cite URLs. Say
+   cloud.redhat.com/experts, the AWS ROSA user guide and the `terraform-redhat` source repositories, and cite URLs. Say
    plainly when something is from memory or unverified.
 4. **Compare with the reference.** When useful, contrast our Terraform design with how `rosa-demo1` was built
    (`rosa describe cluster -c rosa-demo1`, its machine pools, roles, OIDC config), and explain any deliberate differences.

@@ -1,4 +1,5 @@
-# Pull request checks for the Git workflow (ADR-0014). These are code-quality checks only;
+# Pull request checks for the Git workflow (ADR-0018). GIT HOST ADAPTER file: replace when the host changes.
+# These are code-quality checks only;
 # deployment automation is a separate, still-open decision (ADR-0011).
 # Required by the `main` ruleset (.github/rulesets/main.json): job names are the status check names.
 name: pr-checks

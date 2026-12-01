@@ -1,7 +1,7 @@
 # All settings come from config/ (ADR-0006). Do not hard-code values here.
 # Account-scoped stack: not per environment.
 variable "budget_alert_emails" {
-  description = "Budget alert recipients. Kept out of git (public repo): set TF_VAR_budget_alert_emails, e.g. '[\"team@example.com\"]'."
+  description = "Budget alert recipients. Kept out of git (no personal data in the repo): set TF_VAR_budget_alert_emails, e.g. '[\"team@example.com\"]'."
   type        = list(string)
   nullable    = false
 

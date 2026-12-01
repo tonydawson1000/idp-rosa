@@ -68,7 +68,7 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 |---|---|
 | `AWS_PROFILE` | AWS credentials for Terraform and the AWS CLI |
 | `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` | Red Hat service account for the RHCS Terraform provider |
-| `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git because the repo is public. Needed for `10-account-roles` |
+| `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git: treat the repo as readable by anyone. Needed for `10-account-roles` |
 
 ## Network guards
 
