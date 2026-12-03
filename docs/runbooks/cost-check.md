@@ -20,6 +20,7 @@ Run it with the AWS profile set and `rosa` logged in. The script passes the regi
 | Elastic IPs | our NAT EIP, plus the ingress load balancer's IP (`Used by: ELB net/...`) | the load balancer's IP is gone |
 | Load balancers | our ingress NLB (`Project: idp-rosa`, `Cluster: <cluster>`) | none of ours |
 | Unattached EBS volumes | none | none |
+| Security groups left by deleted clusters | the live cluster's `<cluster-id>-vpce-private-router` group, `in use` | none: any `LEFTOVER` row is from an earlier cycle |
 
 Anything of ours still listed after `cluster-down` is a possible orphan: see [orphan cleanup](orphan-cleanup.md).
 

@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(scripts):** list security groups left by deleted clusters in cost-check
 - **docs(docs):** add start-of-day checks and the env file to the runbooks
 - **docs(docs):** add target-state architecture diagram
 - **docs(adr):** make the git workflow independent of the git host

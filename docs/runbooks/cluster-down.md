@@ -8,7 +8,7 @@
    ([Logging in](../getting-started/workstation-setup.md#logging-in)): `set -a; . ~/.config/idp-rosa/env; set +a`.
 2. Save anything on the cluster you want to keep. **Everything on it is lost.**
 3. `make cluster-down`. Review the destroy plan: it must list only `40-cluster` resources. Type `yes`.
-4. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design.
+4. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design. A `LEFTOVER` security group is removed with [Orphan cleanup](orphan-cleanup.md) (step 3).
 5. `rosa list clusters` no longer shows `idp-sandbox`. The pre-existing cluster is still listed and must be untouched.
 
 ## If destroy hangs or fails
