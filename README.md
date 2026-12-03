@@ -21,9 +21,7 @@ docs/          MkDocs/TechDocs site: getting started, runbooks, ADRs, reference
 Works on macOS, Linux and Windows (via WSL2). Set up tools first: `docs/getting-started/workstation-setup.md`.
 
 ```bash
-export AWS_PROFILE=<profile>
-export RHCS_CLIENT_ID=<id> RHCS_CLIENT_SECRET=<secret>   # Red Hat service account
-export TF_VAR_budget_alert_emails='["<team mailbox>"]'   # budget alerts, kept out of git
+set -a; . ~/.config/idp-rosa/env; set +a   # AWS profile, Red Hat service account, budget emails (docs/getting-started/workstation-setup.md)
 
 make preflight          # read-only checks, lists any REQUIRED config still unset
 make bootstrap          # once per AWS account

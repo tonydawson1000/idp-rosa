@@ -219,19 +219,49 @@ make validate               # no credentials needed
 
 ## Logging in
 
-Credentials are set with environment variables in the shell, the same on every platform:
+Credentials and private values come from environment variables, the same on every platform. Keep them in one
+private file outside the repo, and load it into every new shell before running `make`.
 
-```bash
-export AWS_PROFILE=<profile>
-export RHCS_CLIENT_ID=<id> RHCS_CLIENT_SECRET=<secret>
-export TF_VAR_budget_alert_emails='["<team mailbox>"]'
-```
+1. Create the file once, as yourself (not with `sudo`: a root-owned file with mode 600 is unreadable to you):
+
+    ```bash
+    mkdir -p ~/.config/idp-rosa
+    touch ~/.config/idp-rosa/env
+    chmod 600 ~/.config/idp-rosa/env
+    ```
+
+    Then open it in your editor and add these lines (don't paste secrets into the terminal, where they land in
+    shell history):
+
+    ```bash
+    AWS_PROFILE=<profile>
+    AWS_REGION=eu-west-2
+    RHCS_CLIENT_ID=<id>
+    RHCS_CLIENT_SECRET=<secret>
+    TF_VAR_budget_alert_emails='["<team mailbox>"]'
+    ```
+
+    `AWS_REGION` is for the `rosa` CLI; Terraform takes its region from `config/account.yaml`.
+
+2. Load it into each new shell (a new terminal tab or window starts without it):
+
+    ```bash
+    set -a; . ~/.config/idp-rosa/env; set +a
+    ```
+
+    `set -a` exports every variable the file sets, so `terraform`, `aws` and `rosa` all see them. Nothing is printed.
+    "Permission denied" means the file's owner or mode is wrong: `ls -l ~/.config/idp-rosa/env` should show you as
+    the owner and `-rw-------`.
+
+3. Log in to AWS and Red Hat. Both logins expire (typically within a day), so do this at the start of each day:
 
 | Login | macOS / Linux desktop | WSL, SSH sessions, containers |
 |---|---|---|
 | Red Hat (`rosa`) | `rosa login --use-auth-code` (opens a browser) | `rosa login --use-device-code` (prints a URL and code to open in any browser) |
 | AWS IAM Identity Center (SSO) | `aws sso login` | `aws sso login --use-device-code` |
 
+`make preflight` checks both logins and the variables above.
+
 !!! tip "Keep secrets out of shell history"
-    Load `RHCS_*` from your password manager's CLI or a git-ignored file you `source`, rather than typing them in.
-    `.env` files are git-ignored, and Claude Code is configured not to read them.
+    The env file lives outside the repo, so it can't be committed. If you'd rather not keep the secret on disk,
+    load `RHCS_CLIENT_SECRET` from your password manager's CLI in the same way.
