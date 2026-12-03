@@ -3,10 +3,10 @@
 Prerequisites: [Workstation setup](workstation-setup.md) and [AWS account prerequisites](aws-account-prerequisites.md) are done, and `make preflight` passes.
 All commands are bash. On Windows, run them in the WSL Ubuntu terminal.
 
+Load your environment file and log in first ([Logging in](workstation-setup.md#logging-in)):
+
 ```bash
-export AWS_PROFILE=<profile>
-export RHCS_CLIENT_ID=... RHCS_CLIENT_SECRET=...
-export TF_VAR_budget_alert_emails='["<team mailbox>"]'   # kept out of git (no personal data in the repo)
+set -a; . ~/.config/idp-rosa/env; set +a   # AWS_PROFILE, RHCS_*, TF_VAR_budget_alert_emails: kept out of git
 ```
 
 | Step | Command | Notes |
