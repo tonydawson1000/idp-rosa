@@ -16,10 +16,11 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0009](0009-docs-as-code-techdocs.md) | Docs as code, TechDocs-ready | Accepted |
 | [0010](0010-vpc-module-choice.md) | Use terraform-aws-modules/vpc | Accepted |
 | [0011](0011-ci-cd-platform.md) | CI/CD platform | Proposed |
-| [0012](0012-repository-strategy.md) | Repository strategy for IDP projects | Proposed |
+| [0012](0012-repository-strategy.md) | Split the IDP into repositories by lifecycle and owner, starting with three | Accepted |
 | [0013](0013-workstation-platform-support.md) | Support macOS, Linux and Windows via WSL2 | Accepted |
 | [0014](0014-git-workflow-conventional-commits.md) | Git workflow: Conventional Commits, squash merge, signed commits | Superseded by 0018 |
 | [0015](0015-network-address-plan.md) | Allocate cluster networks from a hierarchical, non-overlapping address plan | Proposed |
 | [0016](0016-cluster-sizing-and-cost.md) | Size ROSA HCP clusters for minimum cost until the IDP is a production product | Accepted |
 | [0017](0017-budget-alerting.md) | Account budget on gross cost, alert recipients out of git | Accepted |
 | [0018](0018-git-host-neutral-workflow.md) | Keep the Git workflow independent of the git host | Accepted |
+| [0019](0019-keep-crossplane-resources-across-rebuilds.md) | Keep Crossplane-managed resources across cluster rebuilds; purge only on request | Accepted |

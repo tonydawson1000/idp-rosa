@@ -12,6 +12,8 @@ Phase 1: one `sandbox` cluster destroyed and recreated daily. Later: an IDP clus
 - `scripts/tf.sh` is the ONLY way stacks run (state key layout, guards). The Makefile wraps it.
 - `docs/` is MkDocs/TechDocs: `adr/` (MADR), `runbooks/`, `getting-started/`, `reference/` (generated; never hand-edit)
 - `.claude/` holds skills and persona agents
+- Sibling repos (ADR-0012): `idp-gitops` (cluster config, services, golden-path APIs) and `idp-team-<name>-requests`.
+  Every IDP repo name starts with `idp-`. Crossplane-managed resources survive cluster rebuilds; purge only on request (ADR-0019)
 
 ## Commands
 
