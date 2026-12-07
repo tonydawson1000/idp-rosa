@@ -1,0 +1,304 @@
+#!/usr/bin/env bash
+# GitOps layer (ADR-0020): install or remove OpenShift GitOps and the root application on an environment's cluster.
+# It's separate from the Terraform layers. Run it after `make cluster-up`; `make cluster-down` doesn't need it.
+#
+# Usage: scripts/gitops.sh <up|down|status> [env]
+#   up      Idempotent. Applies the bootstrap from idp-gitops at the pinned commit: phase 1 installs the operator,
+#           approving only the pinned version; phase 2 applies Argo CD settings, the projects and the root
+#           application, then waits until the root application is Synced and Healthy.
+#   down    Removes the Application tree, Argo CD and the operator, and leaves everything Argo CD deployed
+#           running (ADR-0019, ADR-0020). Fail-closed: lists what it will do, acts only with CONFIRM_GITOPS_DOWN=yes,
+#           refuses if any Application still has a finalizer, and never deletes CRDs.
+#   status  Read-only.
+#
+#   GITOPS_REVISION=<sha>   apply another idp-gitops commit than the pinned one (it must still be on main)
+#   ALLOW_UNMERGED=yes      with GITOPS_REVISION: allow a commit that isn't on main (testing a branch)
+#
+# Logs in with scripts/lib/cluster-login.sh (temporary, revoked on exit). Never run with `bash -x`.
+set -euo pipefail
+
+ACTION="${1:?usage: gitops.sh <up|down|status> [env]}"
+ENV="${2:-sandbox}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CFG="$ROOT/config/$ENV/gitops.yaml"
+
+# Fixed by the OpenShift GitOps operator, not configuration.
+OP_NS=openshift-gitops-operator
+SUB=openshift-gitops-operator
+ARGO_NS=openshift-gitops
+ARGO_INSTANCE=openshift-gitops
+FIELD_MANAGER=idp-gitops-bootstrap
+# The only kinds each bootstrap phase may contain.
+PHASE1_KINDS="Namespace OperatorGroup Subscription"
+PHASE2_KINDS="ArgoCD AppProject Application"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+say() { echo "== $*"; }
+cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$CFG"; }
+
+[[ -f "$CFG" ]] || die "no GitOps config for env '$ENV' (expected config/$ENV/gitops.yaml)"
+
+# shellcheck source=lib/cluster-login.sh
+. "$ROOT/scripts/lib/cluster-login.sh"
+trap cluster_logout EXIT
+trap 'exit 130' INT TERM
+
+# ---- Checks used with wait_until (functions, so no cluster data is ever pasted into shell code) -------------
+wait_until() { # wait_until <seconds> <description> <command> [args...]
+  local timeout="$1" what="$2" waited=0
+  shift 2
+  until "$@" >/dev/null 2>&1; do
+    ((waited >= timeout)) && die "timed out after ${timeout}s waiting for: $what"
+    sleep 10
+    waited=$((waited + 10))
+  done
+}
+get() { oc get "$@" 2>/dev/null || true; }
+plans_for() { # InstallPlans that install exactly this one CSV
+  oc get installplan -n "$OP_NS" -o json | jq -c --arg c "$1" '[.items[] | select(.spec.clusterServiceVersionNames == [$c])]'
+}
+plan_exists() { [[ "$(plans_for "$1" | jq length)" -gt 0 ]]; }
+csv_succeeded() { [[ "$(get csv "$1" -n "$OP_NS" -o jsonpath='{.status.phase}')" == Succeeded ]]; }
+argocd_available() { [[ "$(get argocd "$ARGO_INSTANCE" -n "$ARGO_NS" -o jsonpath='{.status.phase}')" == Available ]]; }
+app_synced_healthy() {
+  [[ "$(get application "$1" -n "$ARGO_NS" -o jsonpath='{.status.sync.status}/{.status.health.status}')" == Synced/Healthy ]]
+}
+crds_established() {
+  oc wait --for=condition=Established crd/argocds.argoproj.io crd/applications.argoproj.io crd/appprojects.argoproj.io --timeout=5s
+}
+apps_with_finalizers() {
+  oc get applications.argoproj.io,applicationsets.argoproj.io -n "$ARGO_NS" -o json 2>/dev/null |
+    jq -r '.items[] | select((.metadata.finalizers // []) | length > 0) | "\(.kind)/\(.metadata.name): \(.metadata.finalizers | join(","))"'
+}
+root_app() { echo "${CL_CLUSTER}-root"; }
+route_host() { get route "${ARGO_INSTANCE}-server" -n "$ARGO_NS" -o jsonpath='{.spec.host}'; }
+
+# ---- Fetch and render the bootstrap ------------------------------------------------------------------------
+fetch_bootstrap() {
+  local repo revision path
+  repo="$(cfg repo_url)"
+  revision="${GITOPS_REVISION:-$(cfg revision)}"
+  path="$(cfg path)"
+  [[ "$revision" =~ ^[0-9a-f]{40}$ ]] ||
+    die "bootstrap.revision in config/$ENV/gitops.yaml must be a full commit SHA (got '$revision')"
+  SRC="$CL_TMP/idp-gitops"
+  # History of main without file contents, to prove the pinned commit is on main (the git host serves commits
+  # from forks by SHA too).
+  git clone -q --filter=blob:none --no-checkout --single-branch --branch main "$repo" "$SRC" ||
+    die "can't clone $repo"
+  if ! git -C "$SRC" merge-base --is-ancestor "$revision" origin/main 2>/dev/null; then
+    [[ "${ALLOW_UNMERGED:-}" == "yes" && -n "${GITOPS_REVISION:-}" ]] ||
+      die "$revision is not on main of $repo (ALLOW_UNMERGED=yes with GITOPS_REVISION to test a branch)"
+    echo "   WARNING: applying $revision, which is NOT on main (ALLOW_UNMERGED=yes)"
+    git -C "$SRC" fetch -q origin "$revision" || die "can't fetch $revision"
+  fi
+  git -C "$SRC" -c advice.detachedHead=false checkout -q "$revision"
+  BOOT="$SRC/$path"
+  [[ -d "$BOOT/operator" && -d "$BOOT/argocd" ]] || die "$path in $repo@$revision has no operator/ and argocd/ folders"
+  # Local manifests only: a remote base would pull unpinned content into a cluster-admin apply.
+  if grep -rEln '://|git@' "$BOOT" --include='kustomization.y*ml' --include='Kustomization'; then
+    die "remote kustomize bases are not allowed in $path"
+  fi
+  echo "   source: $repo @ ${revision:0:12} ($path)"
+}
+
+# render <folder> <allowed kinds>: renders the folder and refuses any kind the phase isn't expected to contain.
+render() {
+  local dir="$1" allowed="$2" out kind
+  out="$CL_TMP/$(basename "$dir").yaml"
+  oc kustomize "$dir" >"$out" || die "can't render $dir"
+  for kind in $(awk '/^kind:/ { print $2 }' "$out" | sort -u); do
+    case " $allowed " in
+      *" $kind "*) ;;
+      *) die "$(basename "$dir")/ contains kind '$kind'; this phase may only contain: $allowed" ;;
+    esac
+  done
+  echo "$out"
+}
+
+# Approve the InstallPlan that installs exactly the pinned CSV, and nothing else.
+install_operator() {
+  local want installed plans unapproved plan pending
+  want="$(get subscription "$SUB" -n "$OP_NS" -o jsonpath='{.spec.startingCSV}')"
+  [[ -n "$want" ]] || die "the subscription has no startingCSV: the operator version must be pinned"
+  installed="$(get subscription "$SUB" -n "$OP_NS" -o jsonpath='{.status.installedCSV}')"
+  if [[ -n "$installed" && "$installed" != "$want" ]]; then
+    die "operator $installed is installed but $want is pinned. Upgrades are deliberate: see docs/runbooks/gitops-up.md"
+  fi
+  if [[ -z "$installed" ]]; then
+    say "Waiting for OLM to propose $want"
+    wait_until 300 "an InstallPlan for exactly $want" plan_exists "$want"
+    plans="$(plans_for "$want")"
+    unapproved="$(printf '%s' "$plans" | jq -r '[.[] | select(.spec.approved == false and .spec.approval == "Manual")] | map(.metadata.name) | .[]')"
+    case "$(printf '%s' "$unapproved" | grep -c . || true)" in
+      0) echo "   InstallPlan for $want already approved" ;;
+      1)
+        plan="$unapproved"
+        say "Approving InstallPlan $plan ($want)"
+        oc patch installplan "$plan" -n "$OP_NS" --type merge -p '{"spec":{"approved":true}}' >/dev/null
+        ;;
+      *) die "more than one unapproved InstallPlan for $want: $unapproved; approve the right one by hand" ;;
+    esac
+  fi
+  say "Waiting for operator $want"
+  wait_until 600 "CSV $want to succeed" csv_succeeded "$want"
+  pending="$(oc get installplan -n "$OP_NS" -o json |
+    jq -r '.items[] | select(.spec.approved == false) | .spec.clusterServiceVersionNames | join(",")' | sort -u)"
+  [[ -z "$pending" ]] || echo "   note: an operator upgrade is available but NOT approved: $pending"
+}
+
+check_default_project_empty() {
+  local spec
+  spec="$(oc get appproject default -n "$ARGO_NS" -o json |
+    jq -c '[(.spec.sourceRepos // []), (.spec.destinations // []), (.spec.clusterResourceWhitelist // [])] | map(length)')"
+  [[ "$spec" == "[0,0,0]" ]] || die "the 'default' project isn't empty (sourceRepos, destinations, cluster kinds = $spec)"
+}
+
+do_up() {
+  local phase1 phase2 bad
+  cluster_login "$ENV"
+  say "Cluster $CL_CLUSTER ($CL_API)"
+  fetch_bootstrap
+  phase1="$(render "$BOOT/operator" "$PHASE1_KINDS")"
+  phase2="$(render "$BOOT/argocd" "$PHASE2_KINDS")"
+
+  say "Phase 1: OpenShift GitOps operator"
+  oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase1"
+  install_operator
+
+  say "Waiting for the default Argo CD instance"
+  wait_until 300 "Argo CD CRDs" crds_established
+  wait_until 600 "ArgoCD $ARGO_INSTANCE to be Available" argocd_available
+
+  say "Phase 2: Argo CD settings, projects and root application"
+  # --force-conflicts: the operator and Argo CD created the instance and the default project; we take over
+  # only the fields our manifests set (AppProject lists are replaced whole).
+  oc apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f "$phase2"
+  check_default_project_empty
+
+  say "Waiting for $(root_app) to be Synced and Healthy"
+  wait_until 600 "Argo CD to settle after the settings change" argocd_available
+  wait_until 600 "$(root_app) Synced and Healthy" app_synced_healthy "$(root_app)"
+  bad="$(apps_with_finalizers)"
+  [[ -z "$bad" ]] || die "Applications must not have finalizers (ADR-0020); found: $bad"
+
+  echo
+  echo "GitOps is up on $CL_CLUSTER. Argo CD: https://$(route_host) (log in with OpenShift)"
+}
+
+show_status() {
+  say "Operator"
+  oc get subscription "$SUB" -n "$OP_NS" \
+    -o custom-columns='CHANNEL:.spec.channel,PINNED:.spec.startingCSV,INSTALLED:.status.installedCSV,APPROVAL:.spec.installPlanApproval' 2>/dev/null ||
+    echo "   not installed"
+  oc get installplan -n "$OP_NS" -o custom-columns='PLAN:.metadata.name,CSV:.spec.clusterServiceVersionNames,APPROVED:.spec.approved' 2>/dev/null || true
+  say "Argo CD"
+  echo "   instance: $(get argocd "$ARGO_INSTANCE" -n "$ARGO_NS" -o jsonpath='{.status.phase}')"
+  echo "   route:    $(route_host)"
+  say "Applications"
+  oc get applications.argoproj.io -n "$ARGO_NS" \
+    -o custom-columns='NAME:.metadata.name,PROJECT:.spec.project,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISION:.status.sync.revision,FINALIZERS:.metadata.finalizers' 2>/dev/null ||
+    echo "   none"
+}
+
+do_status() {
+  local bad
+  cluster_login "$ENV"
+  say "Cluster $CL_CLUSTER ($CL_API)"
+  show_status
+  bad="$(apps_with_finalizers)"
+  [[ -z "$bad" ]] || echo "WARNING: Applications with finalizers (not allowed, ADR-0020): $bad"
+}
+
+disable_autosync() { oc patch "$1" -n "$ARGO_NS" --type merge -p '{"spec":{"syncPolicy":null}}' >/dev/null; }
+drop_finalizers() { oc patch "$1" -n "$ARGO_NS" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null; }
+
+do_down() {
+  local name csv bad
+  cluster_login "$ENV"
+  say "Cluster $CL_CLUSTER ($CL_API)"
+  show_status
+
+  cat <<EOF
+
+gitops-down will, on cluster $CL_CLUSTER:
+  1. turn off automated sync on the root application, then on every other Application
+  2. remove ApplicationSets (keeping their Applications), so nothing can re-add finalizers
+  3. remove finalizers from every Application, check again, and refuse to go on if any remain
+  4. delete every Application in $ARGO_NS (what they deployed stays, unmanaged)
+  5. delete the platform projects and the Argo CD instance, then the operator
+  6. clear any instance the operator can no longer clean up, then delete the namespaces
+It never deletes CRDs, and never touches what Argo CD deployed (Crossplane resources and the AWS resources behind them
+stay: ADR-0019). Run \`make gitops-up\` to bring GitOps back; Argo CD then adopts what is already running.
+EOF
+  if [[ "${CONFIRM_GITOPS_DOWN:-}" != "yes" ]]; then
+    echo
+    echo "Dry run: nothing changed. Re-run with CONFIRM_GITOPS_DOWN=yes to remove GitOps from $CL_CLUSTER."
+    return 0
+  fi
+
+  if oc get crd applications.argoproj.io >/dev/null 2>&1; then
+    say "1. Turning off automated sync (root application first)"
+    oc get application "$(root_app)" -n "$ARGO_NS" >/dev/null 2>&1 && disable_autosync "application/$(root_app)"
+    for name in $(oc get applications.argoproj.io -n "$ARGO_NS" -o name); do disable_autosync "$name"; done
+
+    say "2. Removing ApplicationSets, keeping their Applications"
+    for name in $(oc get applicationsets.argoproj.io -n "$ARGO_NS" -o name 2>/dev/null); do
+      oc patch "$name" -n "$ARGO_NS" --type merge \
+        -p '{"metadata":{"finalizers":null},"spec":{"syncPolicy":{"preserveResourcesOnDeletion":true}}}' >/dev/null
+      oc delete "$name" -n "$ARGO_NS" --cascade=orphan --wait=true --timeout=120s
+    done
+
+    say "3. Removing finalizers from Applications"
+    for name in $(oc get applications.argoproj.io -n "$ARGO_NS" -o name); do drop_finalizers "$name"; done
+
+    say "4. Deleting Applications (orphaning what they deployed)"
+    for name in $(oc get applications.argoproj.io -n "$ARGO_NS" -o name); do
+      # Check again immediately before each delete: a finalizer here would delete what the Application manages.
+      bad="$(oc get "$name" -n "$ARGO_NS" -o jsonpath='{.metadata.finalizers}' 2>/dev/null || true)"
+      [[ -z "$bad" || "$bad" == "[]" ]] || die "$name has finalizers ($bad); refusing to delete it"
+      oc delete "$name" -n "$ARGO_NS" --cascade=orphan --wait=true --timeout=120s
+    done
+
+    say "5. Deleting the platform projects and the Argo CD instance"
+    oc delete appproject platform platform-root -n "$ARGO_NS" --ignore-not-found --wait=true --timeout=120s
+    # Deleted while the operator runs normally, so the operator processes the instance's cleanup finalizer.
+    oc delete argocd "$ARGO_INSTANCE" -n "$ARGO_NS" --ignore-not-found --wait=true --timeout=300s ||
+      echo "   note: the instance is still being cleaned up; step 7 finishes it"
+  fi
+
+  say "6. Removing the operator"
+  csv="$(get subscription "$SUB" -n "$OP_NS" -o jsonpath='{.status.installedCSV}')"
+  oc delete subscription "$SUB" -n "$OP_NS" --ignore-not-found
+  [[ -z "$csv" ]] || oc delete csv "$csv" -n "$OP_NS" --ignore-not-found --wait=true --timeout=300s
+
+  if oc get crd argocds.argoproj.io >/dev/null 2>&1; then
+    say "7. Clearing Argo CD instances the operator can no longer clean up"
+    # With the operator gone, an instance (left over, or recreated by the operator before it stopped) keeps its
+    # cleanup finalizer forever and blocks the namespace. No Applications exist any more (step 4), so removing that
+    # finalizer can't cascade into anything Argo CD deployed. Then remove the instance's own cluster roles.
+    [[ -z "$(apps_with_finalizers)" && -z "$(oc get applications.argoproj.io -n "$ARGO_NS" -o name 2>/dev/null)" ]] ||
+      die "Applications still exist in $ARGO_NS; refusing to clear instance finalizers"
+    for name in $(oc get argocd -n "$ARGO_NS" -o name 2>/dev/null); do
+      oc patch "$name" -n "$ARGO_NS" --type json -p '[{"op":"remove","path":"/metadata/finalizers"}]' >/dev/null 2>&1 || true
+    done
+    oc delete clusterrole,clusterrolebinding \
+      -l "app.kubernetes.io/managed-by=$ARGO_INSTANCE,app.kubernetes.io/part-of=argocd" --ignore-not-found
+  fi
+
+  say "8. Deleting the namespaces"
+  oc delete namespace "$ARGO_NS" --ignore-not-found --wait=true --timeout=300s ||
+    echo "WARNING: namespace $ARGO_NS is still terminating; see docs/runbooks/gitops-down.md"
+  oc delete namespace "$OP_NS" --ignore-not-found --wait=true --timeout=300s ||
+    echo "WARNING: namespace $OP_NS is still terminating"
+
+  echo
+  echo "GitOps removed from $CL_CLUSTER. Kept: Argo CD and OLM CRDs, and everything Argo CD deployed (now unmanaged)."
+}
+
+case "$ACTION" in
+  up) do_up ;;
+  down) do_down ;;
+  status) do_status ;;
+  *) die "unknown action '$ACTION' (up, down or status)" ;;
+esac

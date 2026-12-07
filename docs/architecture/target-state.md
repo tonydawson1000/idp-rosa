@@ -63,6 +63,7 @@ in the account untouched ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md))
 | `00-bootstrap` (state bucket) | Applied |
 | Foundation (`10`, `20`, `30`) for `sandbox` | Applied |
 | `sandbox` cluster (`40`): full up, verify, down cycle | Proven (about 16 minutes up, 14 down); cycled daily |
+| GitOps on `sandbox` (`make gitops-up` / `gitops-down`, [ADR-0020](../adr/0020-gitops-bootstrap.md)) | Built; OpenShift GitOps 1.22 |
 | `platform` and `workloads` environments (`config/platform/`, `config/workloads/`) | Not started |
 
 Keep this table current when a layer is applied or an environment is added.

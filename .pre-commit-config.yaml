@@ -55,6 +55,10 @@ repos:
         name: validate config/*/cluster.yaml
         files: ^config/[^/]+/cluster\.yaml$
         args: [--schemafile, config/schema/cluster.schema.json]
+      - id: check-jsonschema
+        name: validate config/*/gitops.yaml
+        files: ^config/[^/]+/gitops\.yaml$
+        args: [--schemafile, config/schema/gitops.schema.json]
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.1

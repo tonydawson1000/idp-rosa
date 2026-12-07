@@ -23,6 +23,9 @@ make preflight [ENV=sandbox]       # read-only checks; run before any apply
 make plan STACK=20-network         # plan one stack
 make foundation-plan|foundation-up # stacks 10-30
 make cluster-plan|cluster-up|cluster-down   # stack 40 only
+make cluster-login|cluster-logout          # private kubeconfig for oc; password never on argv
+make gitops-up|gitops-status               # GitOps layer (ADR-0020), after cluster-up
+make gitops-down [CONFIRM_GITOPS_DOWN=yes] # dry run unless confirmed; keeps what Argo CD deployed
 make validate fmt lint docs        # no credentials needed
 make cost-check status             # read-only
 ```
@@ -34,7 +37,7 @@ Credentials and private values come from the environment only: `AWS_PROFILE`, `R
 
 ## Hard rules
 
-- **Never run apply/destroy (or `make *-up|*-down|apply|destroy`, `rosa create|delete|edit`) unless the user
+- **Never run apply/destroy (or `make *-up|*-down|apply|destroy` including `gitops-up|gitops-down`, `rosa create|delete|edit`) unless the user
   explicitly asks in this conversation.** Show the plan summary first. Don't use `AUTO_APPROVE=1` interactively.
 - **Never touch the pre-existing ROSA cluster or anything prefixed `ManagedOpenShift`** (ADR-0007).
   Our account roles use prefix `idp`.

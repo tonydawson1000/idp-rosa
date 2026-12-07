@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema/gitops.schema.json
+#
+# GitOps bootstrap for the "sandbox" cluster (ADR-0020): what `make gitops-up` applies.
+# The cluster is cluster_name in cluster.yaml. The manifests live in the idp-gitops repository.
+# Not Terraform: nothing here is read by a stack.
+
+bootstrap:
+  # The idp-gitops repository (public, so Argo CD and the script need no credentials).
+  repo_url: https://github.com/tonydawson1000/idp-gitops.git
+  # Full commit SHA on idp-gitops main to apply. A tag or branch is refused: tags can be moved.
+  # Moving this pin, in a reviewed PR, is how a bootstrap change (for example an operator upgrade) reaches the cluster.
+  revision: a099bfa8fb534c219514771089755f5295249db4
+  # Folder holding operator/ (phase 1) and argocd/ (phase 2).
+  path: bootstrap/idp-sandbox

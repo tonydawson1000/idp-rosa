@@ -39,18 +39,24 @@ All the checks are read-only.
 2. `make cluster-up`. Review the plan and type `yes`. Terraform waits until the control plane **and** worker nodes
    are ready.
 3. `make status`
+4. Next, install GitOps: [GitOps up](gitops-up.md).
 
 ## Log in
 
 ```bash
-SECRET=$(make -s output STACK=40-cluster | awk -F'"' '/admin_secret_name/{print $2}')
-CREDS=$(aws secretsmanager get-secret-value --secret-id "$SECRET" --query SecretString --output text)
-oc login "$(echo "$CREDS" | jq -r .api_url)" \
-  -u "$(echo "$CREDS" | jq -r .username)" -p "$(echo "$CREDS" | jq -r .password)"
+make cluster-login                      # ENV=sandbox by default
+export KUBECONFIG="$HOME/.config/idp-rosa/kube/idp-sandbox.kubeconfig"   # the line it prints
 oc get nodes
 ```
 
-Needs `jq` (installed in [Workstation setup](../getting-started/workstation-setup.md)). The htpasswd identity provider can take a few minutes after the cluster turns `ready` before logins work.
+`make cluster-login` logs in as the htpasswd `cluster-admin` ([ADR-0008](../adr/0008-htpasswd-now-oidc-later.md)). It reads
+the password from AWS Secrets Manager and exchanges it for a token without the password appearing on any command line
+or on disk. It writes the token to a private kubeconfig (mode `0600`) for this cluster only and never changes
+`~/.kube/config`. Running it again replaces (and revokes) the earlier token. The token lasts until it expires (24 hours
+by default), until `make cluster-logout`, or until the cluster is destroyed.
+
+The htpasswd identity provider can take a few minutes after the cluster turns `ready` before logins work:
+`make cluster-login` retries for up to four minutes. Needs `jq` and `oc` ([Workstation setup](../getting-started/workstation-setup.md)).
 
 ## If it fails
 
@@ -67,4 +73,5 @@ Needs `jq` (installed in [Workstation setup](../getting-started/workstation-setu
 | Date | Duration | Notes |
 |---|---|---|
 | 2026-12-01 | 16 min | `sandbox`, 4.22.20, 2 × m6a.xlarge; first full cycle (cluster-down took 14 min) |
+| 2026-12-07 | 18 min | `sandbox`, 4.22.20, 2 × m6a.xlarge |
 | 2026-12-03 | 18 min | `sandbox`, 4.22.20, 2 × m6a.xlarge; 2 nodes ready, 22/22 operators healthy |

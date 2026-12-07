@@ -24,3 +24,4 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0017](0017-budget-alerting.md) | Account budget on gross cost, alert recipients out of git | Accepted |
 | [0018](0018-git-host-neutral-workflow.md) | Keep the Git workflow independent of the git host | Accepted |
 | [0019](0019-keep-crossplane-resources-across-rebuilds.md) | Keep Crossplane-managed resources across cluster rebuilds; purge only on request | Accepted |
+| [0020](0020-gitops-bootstrap.md) | Bootstrap OpenShift GitOps with a pinned, scripted up/down layer | Accepted |

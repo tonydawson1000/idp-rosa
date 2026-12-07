@@ -15,7 +15,7 @@ set -a; . ~/.config/idp-rosa/env; set +a   # AWS_PROFILE, RHCS_*, TF_VAR_budget_
 | 2. State bucket | `make bootstrap` | Once per account ([runbook](../runbooks/bootstrap-new-account.md)) |
 | 3. Foundations | `make foundation-plan` then `make foundation-up` | Account roles, VPC, OIDC + operator roles ([runbook](../runbooks/foundation-up.md)) |
 | 4. Cluster | `make cluster-plan` then `make cluster-up` | Takes roughly 15–30 min ([runbook](../runbooks/cluster-up.md)) |
-| 5. Log in | see [Cluster up](../runbooks/cluster-up.md#log-in) | Admin password is in Secrets Manager |
+| 5. Log in | `make cluster-login`, then the `export KUBECONFIG=...` it prints | See [Cluster up](../runbooks/cluster-up.md#log-in) |
 | 6. End of day | `make cluster-down` then `make cost-check` | ([runbook](../runbooks/cluster-down.md)) |
 
 Every `apply` and `destroy` shows the plan and waits for you to type `yes`.
