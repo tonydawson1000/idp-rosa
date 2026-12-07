@@ -36,7 +36,7 @@ All commands on this page are bash. On Windows, run them in the WSL Ubuntu termi
 
 1. From the ROSA console's *Get started* page, continue to Red Hat and sign in with the organisation's
    Red Hat account. This associates the AWS account (and its billing) with the Red Hat organisation.
-2. Log the CLI in and confirm the link:
+2. Log the CLI in as yourself (not the service account: linking needs a human Red Hat user) and confirm the link:
 
     ```bash
     rosa login --use-auth-code   # WSL / no local browser: rosa login --use-device-code

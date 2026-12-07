@@ -253,14 +253,28 @@ private file outside the repo, and load it into every new shell before running `
     "Permission denied" means the file's owner or mode is wrong: `ls -l ~/.config/idp-rosa/env` should show you as
     the owner and `-rw-------`.
 
-3. Log in to AWS and Red Hat. Both logins expire (typically within a day), so do this at the start of each day:
+3. Log in to AWS. The login expires (typically within a day), so do this at the start of each day:
 
 | Login | macOS / Linux desktop | WSL, SSH sessions, containers |
 |---|---|---|
-| Red Hat (`rosa`) | `rosa login --use-auth-code` (opens a browser) | `rosa login --use-device-code` (prints a URL and code to open in any browser) |
 | AWS IAM Identity Center (SSO) | `aws sso login` | `aws sso login --use-device-code` |
 
-`make preflight` checks both logins and the variables above.
+The daily routine needs no Red Hat login. `make preflight` and `make cost-check` run `rosa` as the Red Hat service
+account from the env file (`RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET`, the same one Terraform uses), with their own
+login saved in `~/.config/idp-rosa/ocm.json`. They never use or replace your personal `rosa` login.
+
+Log in to Red Hat as yourself only when you run `rosa` commands by hand, for example the account linking in
+[AWS account prerequisites](aws-account-prerequisites.md) or the troubleshooting runbooks. Your commands then run
+as you, and Red Hat's audit log names you rather than the service account:
+
+| Login | macOS / Linux desktop | WSL, SSH sessions, containers |
+|---|---|---|
+| Red Hat (`rosa`), only for commands you run by hand | `rosa login --use-auth-code` (opens a browser) | `rosa login --use-device-code` (prints a URL and code to open in any browser) |
+
+After you rotate the service account's secret, delete `~/.config/idp-rosa/ocm.json`. The scripts log in again with
+the new secret.
+
+`make preflight` checks the AWS login, the service-account login and the variables above.
 
 !!! tip "Keep secrets out of shell history"
     The env file lives outside the repo, so it can't be committed. If you'd rather not keep the secret on disk,
