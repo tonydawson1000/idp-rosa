@@ -7,13 +7,14 @@ All the checks are read-only.
 
 ## Before you start
 
-1. Load your environment and log in ([Logging in](../getting-started/workstation-setup.md#logging-in)):
+1. Load your environment and log in to AWS ([Logging in](../getting-started/workstation-setup.md#logging-in)):
 
     ```bash
     set -a; . ~/.config/idp-rosa/env; set +a
     aws sso login              # WSL/SSH: aws sso login --use-device-code
-    rosa login --use-auth-code # WSL/SSH: rosa login --use-device-code
     ```
+
+    There's no Red Hat login: the `make` targets below run `rosa` as the Red Hat service account.
 
 2. Check nothing is left over from the last cycle: `make cost-check`. Expect no cluster for this environment in the
    ROSA list, no `idp-rosa` instances or load balancers, and only the environment's NAT gateway and its Elastic IP
@@ -21,17 +22,10 @@ All the checks are read-only.
    listed too: leave them alone ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md)). Anything else tagged
    `idp-rosa`: see [Orphan cleanup](orphan-cleanup.md) before going on.
 3. `make preflight` must end `Preflight PASSED`. A warning that `idp` account roles already exist is expected once
-   `10-account-roles` is applied.
-4. Check the pinned OpenShift version is still offered (Red Hat retires older patch releases):
-
-    ```bash
-    grep openshift_version config/sandbox/cluster.yaml
-    rosa list versions --hosted-cp | grep '^4\.'
-    ```
-
-    If it's no longer listed, update `openshift_version` in a pull request before going on.
-
-5. Check the foundation hasn't drifted. Both must report `No changes`:
+   `10-account-roles` is applied. Preflight also checks that the pinned `openshift_version` is still offered (Red Hat
+   retires older patch releases). If it isn't, preflight lists the newest versions: update `openshift_version` in a
+   pull request before going on.
+4. Check the foundation hasn't drifted. Both must report `No changes`:
 
     ```bash
     make plan STACK=20-network
@@ -64,7 +58,7 @@ Needs `jq` (installed in [Workstation setup](../getting-started/workstation-setu
 |---|---|---|
 | `config/...: ... is REQUIRED` | Unset config value | Set it and re-run |
 | Quota errors | `eu-west-2` vCPU quota | `rosa verify quota --region eu-west-2` |
-| Version not available | Version retired | `rosa list versions --hosted-cp`, update `openshift_version` |
+| Version not available | Version retired | `make preflight` lists the newest offered versions; update `openshift_version` |
 | Apply interrupted | Partial cluster | Re-run `make cluster-up`; if stuck, `make cluster-down` then up |
 | Remote state not found | Foundations not applied for this env | [Foundation up](foundation-up.md) |
 

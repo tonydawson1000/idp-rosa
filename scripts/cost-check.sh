@@ -6,15 +6,18 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REGION="$(awk '$1 == "region:" { print $2; exit }' "$ROOT/config/account.yaml")"
+# shellcheck source=lib/rosa-login.sh
+. "$ROOT/scripts/lib/rosa-login.sh"
 PROJECT="$(awk '$1 == "project:" { print $2; exit }' "$ROOT/config/account.yaml")"
 AWS=(aws --region "$REGION" --output table)
 
 echo "== ROSA clusters (all, incl. pre-existing)"
 # rosa needs the region explicitly; without it, it fails and looks like a login problem.
 LIVE_IDS=""  # ids of clusters Red Hat still knows about; empty if rosa failed
+ensure_rosa_login || true  # script-only service-account login (lib/rosa-login.sh); rosa below reports any failure
 if ! out="$(AWS_REGION="$REGION" rosa list clusters 2>&1)"; then
   echo "  (rosa failed: $(printf '%s\n' "$out" | head -1))"
-  echo "  (if not logged in: rosa login --use-auth-code)"
+  echo "  (rosa needs AWS credentials, and RHCS_CLIENT_ID / RHCS_CLIENT_SECRET from the env file to log in)"
 else
   printf '%s\n' "$out"
   LIVE_IDS="$(printf '%s\n' "$out" | awk 'NR > 1 { print $1 }')"

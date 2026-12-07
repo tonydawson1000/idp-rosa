@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(scripts):** log rosa in with the service account in preflight and cost-check
 - **fix(scripts):** list security groups left by deleted clusters in cost-check
 - **docs(docs):** add start-of-day checks and the env file to the runbooks
 - **docs(docs):** add target-state architecture diagram
