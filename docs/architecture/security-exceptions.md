@@ -15,6 +15,17 @@ Scanner: trivy (`terraform_trivy` pre-commit hook). HIGH and CRITICAL findings b
 | AWS-0017 | LOW | `stacks/20-network/main.tf`: VPC flow-log group | Accepted risk | CloudWatch Logs default AWS-owned encryption instead of a customer-managed KMS key; flow-log metadata only, 7-day retention, IAM-controlled. Not currently reported by trivy (the log group is created inside the VPC module), recorded from the foundation security review | Flow logs become audit evidence, or compliance requires CMKs (set `flow_log_cloudwatch_log_group_kms_key_id`) |
 | AWS-0098 | LOW | `stacks/40-cluster/main.tf`: admin secret | Accepted risk | Default AWS-managed Secrets Manager key; sandbox-only credential recreated daily, IAM-controlled ([ADR-0008](../adr/0008-htpasswd-now-oidc-later.md)) | SSO replaces htpasswd, or the secret outlives the sandbox |
 
+## Platform exceptions (not scanner findings)
+
+Decisions that would otherwise fail a security review, accepted for the MVP.
+
+| Area | Decision | Reason | Revisit when |
+|---|---|---|---|
+| GitOps bootstrap login | `make gitops-up` / `gitops-down` use the shared htpasswd `cluster-admin`, with a short-lived token that is revoked on exit ([ADR-0020](../adr/0020-gitops-bootstrap.md)) | No identity provider yet ([ADR-0008](../adr/0008-htpasswd-now-oidc-later.md)); the password never reaches a command line or disk | SSO replaces htpasswd, or a second person runs the bootstrap |
+| Argo CD web UI | Public route, OpenShift login only, local admin disabled ([ADR-0020](../adr/0020-gitops-bootstrap.md)) | Needed for demos; no secrets on the platform yet | The platform holds anything sensitive, or the cluster becomes private |
+| Argo CD controller rights | The default `openshift-gitops` instance's controller has broad cluster rights; the `platform-root` and `platform` projects limit what applications can deploy | Fewest moving parts for the MVP | The `platform` cluster deploys to `workloads`, or tenants need their own scope (dedicated instance) |
+| `main` approvals | No approving review required: one maintainer, so the person merging is the only human check, including for deletions | One-person team | A second person or team contributes: require code-owner review |
+
 ## Fixed findings
 
 | ID | Severity | Fix |

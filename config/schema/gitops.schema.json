@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp-rosa/gitops.schema.json",
+  "title": "idp-rosa GitOps bootstrap configuration (per environment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bootstrap"],
+  "properties": {
+    "bootstrap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo_url", "revision", "path"],
+      "properties": {
+        "repo_url": {
+          "description": "HTTPS URL of the idp-gitops repository",
+          "type": "string",
+          "pattern": "^https://[^\\s]+\\.git$"
+        },
+        "revision": {
+          "description": "Full 40-character commit SHA to apply (null until set)",
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "path": {
+          "description": "Folder in the repository with operator/ and argocd/ subfolders",
+          "type": "string",
+          "pattern": "^bootstrap/[a-z0-9-]+$"
+        }
+      }
+    }
+  }
+}

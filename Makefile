@@ -13,6 +13,7 @@ TF := scripts/tf.sh
 .DEFAULT_GOAL := help
 .PHONY: help preflight bootstrap init plan apply destroy output \
         foundation-plan foundation-up cluster-plan cluster-up cluster-down \
+        cluster-login cluster-logout gitops-up gitops-down gitops-status \
         status cost-check fmt validate lint docs docs-serve diagrams \
         hooks changelog changelog-check git-host-settings
 
@@ -58,6 +59,22 @@ cluster-up: ## Create the ROSA cluster (start of day)
 
 cluster-down: ## Destroy ONLY the ROSA cluster; foundations stay (end of day)
 	@$(TF) destroy $(CLUSTER_STACK) $(ENV)
+
+cluster-login: ## Log in to the env's cluster as cluster-admin; prints the KUBECONFIG to export
+	@scripts/cluster-login.sh login $(ENV)
+
+cluster-logout: ## Revoke the cluster-login token and delete its kubeconfig
+	@scripts/cluster-login.sh logout $(ENV)
+
+## ---- GitOps (not Terraform; ADR-0020) ---------------------------------------
+gitops-up: ## Install OpenShift GitOps + the root application on the env's cluster (after cluster-up)
+	@scripts/gitops.sh up $(ENV)
+
+gitops-down: ## Remove GitOps, keep what it deployed (dry run; CONFIRM_GITOPS_DOWN=yes to act)
+	@CONFIRM_GITOPS_DOWN=$(CONFIRM_GITOPS_DOWN) scripts/gitops.sh down $(ENV)
+
+gitops-status: ## Show the GitOps operator, Argo CD and Applications (read-only)
+	@scripts/gitops.sh status $(ENV)
 
 ## ---- Operations -----------------------------------------------------------
 status: ## Show cluster outputs and ROSA cluster list (read-only)

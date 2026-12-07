@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(scripts):** add the gitops up/down layer and a password-safe cluster login
 - **docs(adr):** accept the repository strategy and keep crossplane resources across rebuilds
 - **feat(scripts):** log rosa in with the service account in preflight and cost-check
 - **fix(scripts):** list security groups left by deleted clusters in cost-check

@@ -7,9 +7,13 @@
 1. Load your environment and check both logins are current
    ([Logging in](../getting-started/workstation-setup.md#logging-in)): `set -a; . ~/.config/idp-rosa/env; set +a`.
 2. Save anything on the cluster you want to keep. **Everything on it is lost.**
-3. `make cluster-down`. Review the destroy plan: it must list only `40-cluster` resources. Type `yes`.
-4. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design. A `LEFTOVER` security group is removed with [Orphan cleanup](orphan-cleanup.md) (step 3).
-5. The ROSA list at the top of the same `make cost-check` output no longer shows `idp-sandbox`. The pre-existing cluster is still listed and must be untouched.
+3. No need to run `make gitops-down` first: destroying the cluster deletes nothing inside it, so nothing cascades
+   ([ADR-0020](../adr/0020-gitops-bootstrap.md)). Crossplane-managed AWS resources stay ([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)).
+4. Optional: `make cluster-logout` revokes your `make cluster-login` token and deletes its kubeconfig. Destroying the
+   cluster invalidates the token anyway; this just tidies the file.
+5. `make cluster-down`. Review the destroy plan: it must list only `40-cluster` resources. Type `yes`.
+6. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design. A `LEFTOVER` security group is removed with [Orphan cleanup](orphan-cleanup.md) (step 3).
+7. The ROSA list at the top of the same `make cost-check` output no longer shows `idp-sandbox`. The pre-existing cluster is still listed and must be untouched.
 
 ## If destroy hangs or fails
 
