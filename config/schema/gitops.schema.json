@@ -22,7 +22,7 @@
           "pattern": "^[0-9a-f]{40}$"
         },
         "path": {
-          "description": "Folder in the repository with operator/ and argocd/ subfolders",
+          "description": "Folder in the repository with operator/, argocd/ and optionally crossplane/ subfolders",
           "type": "string",
           "pattern": "^bootstrap/[a-z0-9-]+$"
         }

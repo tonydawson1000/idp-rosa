@@ -4,9 +4,21 @@
 example an operator upgrade). Safe to re-run: it changes nothing that is already as it should be.
 **Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform. Needs the cluster from `40-cluster`.
 
-It installs the pinned OpenShift GitOps operator, configures the default Argo CD instance (OpenShift login only, no
-local admin), empties the `default` project, creates the `platform-root` and `platform` projects and the root
-application `<cluster>-root`, and waits until the root application is `Synced` and `Healthy`.
+It applies the bootstrap from `idp-gitops` at the pinned commit, in three phases:
+
+1. Installs the pinned OpenShift GitOps operator.
+2. Configures the default Argo CD instance (OpenShift login only, no local admin), gives its controller only the
+   rights listed in the bootstrap, adds the admission policy that guards them
+   ([ADR-0023](../adr/0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md)), empties the
+   `default` project, creates the locked-down projects and the root application `<cluster>-root`. It refuses a
+   bootstrap whose roles grant wildcards, impersonation, or `escalate`/`bind` without naming the roles.
+3. When Crossplane is in git: waits for Crossplane's kinds, then applies Crossplane's runtime configuration. The S3
+   provider's carries the AWS role: the script builds its ARN from the account you're logged in to and
+   `config/<env>/crossplane.yaml`, checks that the role exists and trusts exactly the provider's service account,
+   and never prints it.
+
+It then waits until the root application is `Synced` and `Healthy`, and checks that the Argo CD controller holds no
+RBAC escalation, operator, cluster-configuration or user rights.
 
 ## Steps
 
@@ -14,6 +26,8 @@ application `<cluster>-root`, and waits until the root application is `Synced` a
    `set -a; . ~/.config/idp-rosa/env; set +a`. The cluster must be up: `make status`.
 2. Check the pin: `bootstrap.revision` in `config/<env>/gitops.yaml` is the `idp-gitops` commit to apply.
 3. `make gitops-up` (sandbox) or `make gitops-up ENV=<env>`. Takes a few minutes. It prints the Argo CD URL at the end.
+   The URL changes with every cluster rebuild (it contains the cluster's domain): take it from this output or from
+   `make gitops-status`.
 
 Takes about 1.5 minutes on a fresh `sandbox` cluster, and about the same after `make gitops-down`, when Argo CD
 adopts what is still running.
@@ -24,6 +38,12 @@ adopts what is still running.
    Application is `Synced` / `Healthy` with no finalizers.
 2. Open the Argo CD URL and log in with OpenShift. The local `admin` login is disabled.
 3. On the cluster, `idp-system/cluster-info` exists: the root application deployed it from git.
+4. The guardrail refuses what it should, for example (expect `denied ... Argo CD may not bind cluster-admin`):
+
+    ```bash
+    oc create clusterrolebinding guardrail-test --clusterrole=cluster-admin --group=nobody --dry-run=server \
+      --as=system:serviceaccount:openshift-gitops:openshift-gitops-argocd-application-controller
+    ```
 
 ## Upgrading the operator
 
@@ -49,3 +69,8 @@ Upgrades go through review and are tested on `sandbox` before any other environm
 | `the 'default' project isn't empty` | Something restored the built-in project | Check `oc get appproject default -n openshift-gitops -o yaml`; re-run `make gitops-up` |
 | `Applications must not have finalizers` | A manifest in `idp-gitops` adds `resources-finalizer` | Remove it in `idp-gitops` and re-run |
 | Root application not `Synced` / `Healthy` | A manifest the `platform` project doesn't allow, or an invalid manifest | `make gitops-status`; open the application in Argo CD for the error |
+| `the bootstrap grants Argo CD rights it must never have` | A role in `bootstrap/<cluster>/argocd/` uses `*`, `impersonate`, or `escalate`/`bind` without `resourceNames` | Narrow the role in `idp-gitops` (ADR-0023) |
+| `IAM role ... not found` / `doesn't trust exactly ...` | Stack `30-cluster-iam` not applied, or `crossplane.yaml` changed without applying it | `make plan STACK=30-cluster-iam`, review, apply ([foundation up](foundation-up.md)) |
+| Timed out waiting for Crossplane's `DeploymentRuntimeConfig` kind | The `crossplane` application can't install the chart | Open the `crossplane` application in Argo CD; check the `platform-crossplane-install` project allows every kind it reports |
+| `the Argo CD controller still holds rights it must not have` | The operator hasn't applied aggregated roles, or a role grants too much | `oc get clusterrole openshift-gitops-openshift-gitops-argocd-application-controller -o yaml` (expect an `aggregationRule` and no own rules); re-run |
+| An application reports `denied` by `idp-argocd-rbac-guardrails` | It tried an RBAC change the guardrail refuses | Expected for anything that would widen Argo CD's rights; see ADR-0023 |

@@ -4,8 +4,10 @@
 #
 # Usage: scripts/gitops.sh <up|down|status> [env]
 #   up      Idempotent. Applies the bootstrap from idp-gitops at the pinned commit: phase 1 installs the operator,
-#           approving only the pinned version; phase 2 applies Argo CD settings, the projects and the root
-#           application, then waits until the root application is Synced and Healthy.
+#           approving only the pinned version; phase 2 applies Argo CD settings, the controller's rights and the
+#           admission policy that guards them, the projects and the root application; phase 3 (when Crossplane is in
+#           git) applies Crossplane's runtime configuration with the AWS role filled in (ADR-0023), then waits until
+#           the root application is Synced and Healthy and checks the controller's rights.
 #   down    Removes the Application tree, Argo CD and the operator, and leaves everything Argo CD deployed
 #           running (ADR-0019, ADR-0020). Fail-closed: lists what it will do, acts only with CONFIRM_GITOPS_DOWN=yes,
 #           refuses if any Application still has a finalizer, and never deletes CRDs.
@@ -21,6 +23,7 @@ ACTION="${1:?usage: gitops.sh <up|down|status> [env]}"
 ENV="${2:-sandbox}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CFG="$ROOT/config/$ENV/gitops.yaml"
+XP_CFG="$ROOT/config/$ENV/crossplane.yaml"
 
 # Fixed by the OpenShift GitOps operator, not configuration.
 OP_NS=openshift-gitops-operator
@@ -30,11 +33,16 @@ ARGO_INSTANCE=openshift-gitops
 FIELD_MANAGER=idp-gitops-bootstrap
 # The only kinds each bootstrap phase may contain.
 PHASE1_KINDS="Namespace OperatorGroup Subscription"
-PHASE2_KINDS="ArgoCD AppProject Application"
+PHASE2_KINDS="ArgoCD AppProject Application Namespace ClusterRole Role RoleBinding ValidatingAdmissionPolicy ValidatingAdmissionPolicyBinding"
+PHASE3_KINDS="DeploymentRuntimeConfig"
+CONTROLLER_SA="system:serviceaccount:$ARGO_NS:${ARGO_INSTANCE}-argocd-application-controller"
+# The placeholder in the S3 provider's runtime configuration (idp-gitops bootstrap/<cluster>/crossplane/).
+ROLE_ARN_PLACEHOLDER='${PROVIDER_ROLE_ARN}'
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "== $*"; }
 cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$CFG"; }
+xp_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$XP_CFG"; }
 
 [[ -f "$CFG" ]] || die "no GitOps config for env '$ENV' (expected config/$ENV/gitops.yaml)"
 
@@ -71,6 +79,16 @@ apps_with_finalizers() {
     jq -r '.items[] | select((.metadata.finalizers // []) | length > 0) | "\(.kind)/\(.metadata.name): \(.metadata.finalizers | join(","))"'
 }
 root_app() { echo "${CL_CLUSTER}-root"; }
+app_synced() { [[ "$(get application "$1" -n "$ARGO_NS" -o jsonpath='{.status.sync.status}')" == Synced ]]; }
+drc_crd_established() {
+  oc wait --for=condition=Established crd/deploymentruntimeconfigs.pkg.crossplane.io --timeout=5s
+}
+crossplane_in_git() { # any Application in the Crossplane install project
+  [[ -n "$(oc get applications.argoproj.io -n "$ARGO_NS" -o json |
+    jq -r '.items[] | select(.spec.project == "platform-crossplane-install") | .metadata.name')" ]]
+}
+# Phase 3 can start once Crossplane's kinds exist, or is not needed once the root has synced without Crossplane.
+phase3_decidable() { drc_crd_established || { app_synced "$(root_app)" && ! crossplane_in_git; }; }
 route_host() { get route "${ARGO_INSTANCE}-server" -n "$ARGO_NS" -o jsonpath='{.spec.host}'; }
 
 # ---- Fetch and render the bootstrap ------------------------------------------------------------------------
@@ -116,6 +134,24 @@ render() {
   echo "$out"
 }
 
+# Refuse roles in the bootstrap that grant wildcards, impersonation, or escalate/bind without naming the roles.
+check_bootstrap_rbac() {
+  local file="$1" bad
+  bad="$(oc create --dry-run=client -o json -f "$file" | jq -r '
+    (if .kind == "List" then .items[] else . end)
+    | select(.kind == "ClusterRole" or .kind == "Role") as $r
+    | ($r.rules // [])[]
+    | select(
+        ((.verbs // []) | any(. == "*" or . == "impersonate")) or
+        ((.resources // []) | any(. == "*")) or
+        ((.apiGroups // []) | any(. == "*")) or
+        (((.verbs // []) | any(. == "escalate" or . == "bind")) and ((.resourceNames // []) | length == 0))
+      )
+    | "\($r.kind)/\($r.metadata.name): \(.verbs | join(",")) on \(.resources | join(","))"')" ||
+    die "can't parse the rendered RBAC in $file"
+  [[ -z "$bad" ]] || die "the bootstrap grants Argo CD rights it must never have (ADR-0023): $bad"
+}
+
 # Approve the InstallPlan that installs exactly the pinned CSV, and nothing else.
 install_operator() {
   local want installed plans unapproved plan pending
@@ -154,13 +190,71 @@ check_default_project_empty() {
   [[ "$spec" == "[0,0,0]" ]] || die "the 'default' project isn't empty (sourceRepos, destinations, cluster kinds = $spec)"
 }
 
+# Render phase 3 with the S3 provider's role ARN filled in (ADR-0023). The ARN is built from the logged-in account
+# and config/<env>/crossplane.yaml, checked against IAM read-only, and never printed.
+render_phase3() {
+  local dir="$1" out role ns sa account arn trust count names
+  [[ -f "$XP_CFG" ]] || die "Crossplane is in git but config/$ENV/crossplane.yaml doesn't exist"
+  role="$(xp_cfg role_name)"
+  ns="$(awk '$1 == "namespace:" { print $2; exit }' "$XP_CFG")"
+  sa="$(awk '$1 == "service_account:" { print $2; exit }' "$XP_CFG")"
+  [[ "$role" =~ ^idp-[a-z0-9-]{1,50}$ ]] || die "config/$ENV/crossplane.yaml: invalid role_name"
+  [[ "$ns" =~ ^[a-z0-9-]{1,63}$ && "$sa" =~ ^[a-z0-9-]{1,63}$ ]] ||
+    die "config/$ENV/crossplane.yaml: invalid provider.namespace or provider.service_account"
+  account="$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" || die "can't read the AWS account"
+  [[ "$account" =~ ^[0-9]{12}$ ]] || die "unexpected AWS account id format"
+
+  # The role must exist and trust exactly the provider's service account.
+  trust="$(aws iam get-role --role-name "$role" --query Role.AssumeRolePolicyDocument --output json 2>/dev/null)" ||
+    die "IAM role $role not found: apply stack 30-cluster-iam first (docs/runbooks/foundation-up.md)"
+  printf '%s' "$trust" | jq -e --arg sub "system:serviceaccount:$ns:$sa" '
+    [.Statement[] | select(.Effect == "Allow" and .Action == "sts:AssumeRoleWithWebIdentity")
+      | .Condition.StringEquals // {} | to_entries[] | select(.key | endswith(":sub")) | .value] == [$sub]' \
+    >/dev/null || die "IAM role $role doesn't trust exactly system:serviceaccount:$ns:$sa"
+  arn="arn:aws:iam::${account}:role/${role}"
+
+  out="$(render "$dir" "$PHASE3_KINDS")"
+  count="$(grep -cF "$ROLE_ARN_PLACEHOLDER" "$out" || true)"
+  [[ "$count" == 1 ]] || die "crossplane/ must contain the role placeholder exactly once (found $count)"
+  # Exactly one object may carry it: the S3 provider's, with the service account the role trusts.
+  names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg sa "$sa" '
+    (if .kind == "List" then .items[] else . end)
+    | select(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/role-arn"] != null)
+    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name == $sa)"')"
+  [[ "$names" == "provider-aws-s3/true" ]] ||
+    die "the role annotation must be on DeploymentRuntimeConfig provider-aws-s3 with service account $sa only"
+  # Plain string replacement (no sed: the ARN never meets a regex or the command line).
+  local content
+  content="$(cat "$out")"
+  printf '%s\n' "${content/"$ROLE_ARN_PLACEHOLDER"/$arn}" >"$out"
+  echo "$out"
+}
+
+# After the change, the controller must not hold the rights aggregated mode removes (ADR-0023). `oc auth can-i`
+# answers for RBAC only; the admission policy is checked by its presence. Prints what is still held.
+controller_rights_held() {
+  local check verb what held=""
+  for check in "escalate clusterroles" "bind clusterroles" "impersonate users" "create pods" \
+    "create validatingadmissionpolicies" "patch subscriptions.operators.coreos.com" \
+    "patch oauths.config.openshift.io" "create groups.user.openshift.io" "* *"; do
+    verb="${check%% *}" what="${check#* }"
+    if oc auth can-i "$verb" "$what" --all-namespaces --as "$CONTROLLER_SA" >/dev/null 2>&1; then
+      held="$held [$check]"
+    fi
+  done
+  oc get validatingadmissionpolicybinding idp-argocd-rbac-guardrails >/dev/null 2>&1 || held="$held [no admission policy]"
+  printf '%s' "$held"
+}
+controller_rights_dropped() { [[ -z "$(controller_rights_held)" ]]; }
+
 do_up() {
-  local phase1 phase2 bad
+  local phase1 phase2 phase3 bad
   cluster_login "$ENV"
   say "Cluster $CL_CLUSTER ($CL_API)"
   fetch_bootstrap
   phase1="$(render "$BOOT/operator" "$PHASE1_KINDS")"
   phase2="$(render "$BOOT/argocd" "$PHASE2_KINDS")"
+  check_bootstrap_rbac "$phase2"
 
   say "Phase 1: OpenShift GitOps operator"
   oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase1"
@@ -176,11 +270,33 @@ do_up() {
   oc apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f "$phase2"
   check_default_project_empty
 
+  if [[ -d "$BOOT/crossplane" ]]; then
+    # Before waiting for the root: the Crossplane packages can't become healthy without their runtime configuration.
+    say "Phase 3: Crossplane runtime configuration (waiting for Crossplane's kinds, or for the root to sync without it)"
+    wait_until 900 "Crossplane's DeploymentRuntimeConfig kind, or $(root_app) Synced without Crossplane" phase3_decidable
+    if drc_crd_established >/dev/null 2>&1; then
+      phase3="$(render_phase3 "$BOOT/crossplane")"
+      oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase3" >/dev/null
+      rm -f "$phase3"
+      echo "   applied: $(oc get deploymentruntimeconfigs.pkg.crossplane.io -o name | tr '\n' ' ')"
+    else
+      echo "   Crossplane isn't in git for $CL_CLUSTER yet; skipped"
+    fi
+  fi
+
   say "Waiting for $(root_app) to be Synced and Healthy"
   wait_until 600 "Argo CD to settle after the settings change" argocd_available
   wait_until 600 "$(root_app) Synced and Healthy" app_synced_healthy "$(root_app)"
   bad="$(apps_with_finalizers)"
   [[ -z "$bad" ]] || die "Applications must not have finalizers (ADR-0020); found: $bad"
+
+  say "Checking the Argo CD controller's rights (ADR-0023)"
+  if ! controller_rights_dropped; then
+    sleep 30 # the operator reconciles the aggregated roles shortly after the settings change
+    bad="$(controller_rights_held)"
+    [[ -z "$bad" ]] || die "the Argo CD controller still holds rights it must not have:$bad"
+  fi
+  echo "   OK: no RBAC escalation, operator, cluster-configuration or user rights; admission policy in place"
 
   echo
   echo "GitOps is up on $CL_CLUSTER. Argo CD: https://$(route_host) (log in with OpenShift)"
@@ -226,8 +342,9 @@ gitops-down will, on cluster $CL_CLUSTER:
   2. remove ApplicationSets (keeping their Applications), so nothing can re-add finalizers
   3. remove finalizers from every Application, check again, and refuse to go on if any remain
   4. delete every Application in $ARGO_NS (what they deployed stays, unmanaged)
-  5. delete the platform projects and the Argo CD instance, then the operator
-  6. clear any instance the operator can no longer clean up, then delete the namespaces
+  5. delete every project and the Argo CD instance, then the operator
+  6. clear any instance the operator can no longer clean up, remove the bootstrap's controller roles and admission
+     policy, then delete the GitOps namespaces (crossplane-system and what runs in it stay)
 It never deletes CRDs, and never touches what Argo CD deployed (Crossplane resources and the AWS resources behind them
 stay: ADR-0019). Run \`make gitops-up\` to bring GitOps back; Argo CD then adopts what is already running.
 EOF
@@ -260,8 +377,8 @@ EOF
       oc delete "$name" -n "$ARGO_NS" --cascade=orphan --wait=true --timeout=120s
     done
 
-    say "5. Deleting the platform projects and the Argo CD instance"
-    oc delete appproject platform platform-root -n "$ARGO_NS" --ignore-not-found --wait=true --timeout=120s
+    say "5. Deleting the projects and the Argo CD instance"
+    oc delete appproject --all -n "$ARGO_NS" --wait=true --timeout=120s
     # Deleted while the operator runs normally, so the operator processes the instance's cleanup finalizer.
     oc delete argocd "$ARGO_INSTANCE" -n "$ARGO_NS" --ignore-not-found --wait=true --timeout=300s ||
       echo "   note: the instance is still being cleaned up; step 7 finishes it"
@@ -286,7 +403,14 @@ EOF
       -l "app.kubernetes.io/managed-by=$ARGO_INSTANCE,app.kubernetes.io/part-of=argocd" --ignore-not-found
   fi
 
-  say "8. Deleting the namespaces"
+  say "8. Removing the bootstrap's controller roles and admission policy (ADR-0023)"
+  for name in $(oc get clusterrole -o name | grep '^clusterrole.rbac.authorization.k8s.io/idp-argocd-controller-' || true); do
+    oc delete "$name" --ignore-not-found
+  done
+  oc delete role,rolebinding idp-argocd-controller-crossplane -n crossplane-system --ignore-not-found 2>/dev/null || true
+  oc delete validatingadmissionpolicybinding,validatingadmissionpolicy idp-argocd-rbac-guardrails --ignore-not-found
+
+  say "9. Deleting the GitOps namespaces"
   oc delete namespace "$ARGO_NS" --ignore-not-found --wait=true --timeout=300s ||
     echo "WARNING: namespace $ARGO_NS is still terminating; see docs/runbooks/gitops-down.md"
   oc delete namespace "$OP_NS" --ignore-not-found --wait=true --timeout=300s ||
