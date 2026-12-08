@@ -225,9 +225,10 @@ render_phase3() {
   names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg sa "$sa" '
     (if .kind == "List" then .items[] else . end)
     | select(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/role-arn"] != null)
-    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name == $sa)"')"
-  [[ "$names" == "provider-aws-s3/true" ]] ||
-    die "the role annotation must be on DeploymentRuntimeConfig provider-aws-s3 with service account $sa only"
+    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name == $sa)/\(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/audience"] // "")"')"
+  # The role trusts only the STS audience; ROSA's webhook defaults to "openshift" (403 on AssumeRoleWithWebIdentity).
+  [[ "$names" == "provider-aws-s3/true/sts.amazonaws.com" ]] ||
+    die "the role annotation must be on DeploymentRuntimeConfig provider-aws-s3 only, with service account $sa and eks.amazonaws.com/audience: sts.amazonaws.com"
   # Plain string replacement (no sed: the ARN never meets a regex or the command line).
   local content
   content="$(cat "$out")"
