@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(adr):** guard argo cd rights with an admission policy and derive the role arn
 - **docs(adr):** decide argo cd controller rights and the crossplane install
 - **feat(scripts):** add the gitops up/down layer and a password-safe cluster login
 - **docs(adr):** accept the repository strategy and keep crossplane resources across rebuilds
