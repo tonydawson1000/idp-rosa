@@ -49,3 +49,29 @@ resource "aws_budgets_budget" "monthly" {
 
   depends_on = [terraform_data.config_guard]
 }
+
+# Account-wide S3 Block Public Access (ADR-0022, ADR-0024): a backstop under every bucket's own settings, including
+# Crossplane's. Checked before turning on (2026-12-08): no bucket in the account was public, and the account had no
+# setting of its own. The setting is the account's, not this stack's: switching it off in config, or destroying this
+# stack, REMOVES account-wide Block Public Access.
+resource "aws_s3_account_public_access_block" "this" {
+  count = local.account.guardrails.s3_block_public_access ? 1 : 0
+
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = true
+  restrict_public_buckets = true
+
+  depends_on = [terraform_data.config_guard]
+}
+
+# IAM Access Analyzer, external-access type (free), in the account region (ADR-0024): reports any bucket, role or key
+# shared with another account, which Block Public Access doesn't cover. The paid unused-access type is not used.
+resource "aws_accessanalyzer_analyzer" "external_access" {
+  count = local.account.guardrails.access_analyzer ? 1 : 0
+
+  analyzer_name = "${local.account.project}-external-access"
+  type          = "ACCOUNT"
+
+  depends_on = [terraform_data.config_guard]
+}

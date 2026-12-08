@@ -16,11 +16,12 @@ the outputs of the layers beneath it with `terraform_remote_state`.
                                             htpasswd cluster-admin, admin secret
                           │ reads ▼
  persistent/cluster   30-cluster-iam        managed OIDC config + IAM OIDC provider,  idp-rosa/<env>/30-cluster-iam/...
-                                            operator roles (<cluster prefix>-*)
+                                            operator roles (<cluster prefix>-*),
+                                            Crossplane S3 provider role (optional)
  persistent/env       20-network            VPC, private + public subnet per AZ,      idp-rosa/<env>/20-network/...
                                             IGW, NAT gateway(s), route tables
  once per account     10-account-roles      HCP account roles (idp-HCP-ROSA-*),       idp-rosa/account/10-account-roles/...
-                                            monthly AWS budget
+                                            monthly AWS budget, account guardrails
  once per account     00-bootstrap          S3 state bucket (versioned, encrypted)    local file (by design)
 ```
 

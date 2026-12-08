@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp-rosa/crossplane.schema.json",
+  "title": "idp-rosa Crossplane AWS identity (per environment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role_name", "bucket_prefix", "provider"],
+  "properties": {
+    "role_name": {
+      "description": "IAM role the S3 provider assumes (no path, no account id)",
+      "type": "string",
+      "pattern": "^idp-[a-z0-9-]{1,50}$"
+    },
+    "bucket_prefix": {
+      "description": "Every Crossplane bucket name starts with '<bucket_prefix>-'",
+      "type": "string",
+      "pattern": "^mlz-idp-[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 30
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "service_account"],
+      "properties": {
+        "namespace": {
+          "description": "Namespace Crossplane runs in",
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        },
+        "service_account": {
+          "description": "Fixed service account name of the S3 provider (set by its DeploymentRuntimeConfig)",
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        }
+      }
+    }
+  }
+}

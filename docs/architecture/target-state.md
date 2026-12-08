@@ -45,9 +45,9 @@ Common to all three:
 | Layer | What the diagram shows | Scope |
 |---|---|---|
 | `00-bootstrap` | S3 state bucket + access-log bucket | once per account |
-| `10-account-roles` | `idp-HCP-ROSA-*` account roles, AWS Budget | once per account |
+| `10-account-roles` | `idp-HCP-ROSA-*` account roles, AWS Budget, S3 Block Public Access, IAM Access Analyzer | once per account |
 | `20-network` | VPC, public + private subnet, NAT gateway + EIP, flow logs | per environment |
-| `30-cluster-iam` | operator roles `idp-<env>-*`, managed OIDC config | per environment |
+| `30-cluster-iam` | operator roles `idp-<env>-*`, managed OIDC config, Crossplane S3 provider role | per environment |
 | `40-cluster` | hosted control plane, machine pools, admin password in Secrets Manager | per environment |
 
 The pre-existing `rosa-demo1` cluster, its `rosa-vpc` (`10.0.0.0/16`) and the `ManagedOpenShift-*` roles stay

@@ -21,6 +21,8 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | `budget.alert_thresholds_percent` | 10 | Percentages of the budget, on **actual** spend, that trigger an email |
 | `budget.forecast_alert_percent` | 10 | Email when the month-end **forecast** exceeds this percentage (`null` disables it) |
 | `budget.include_credits` | 10 | `false` (default) measures gross usage before credits and refunds, so credits can't hide real spend |
+| `guardrails.s3_block_public_access` | 10 | Account-wide S3 Block Public Access, all four settings. Affects every bucket in the account: check first. `false` (or destroying stack 10) removes it from the account ([ADR-0024](adr/0024-account-guardrails-and-bucket-cost-visibility.md)) |
+| `guardrails.access_analyzer` | 10 | IAM Access Analyzer, external-access type (free), in `region`: reports anything shared outside the account |
 | `tags.*` | all | Default tags on every AWS resource. `owner` and `cost-center` are required |
 
 ## `config/<env>/network.yaml`
@@ -75,6 +77,19 @@ Read by `scripts/gitops.sh` (`make gitops-up`, `gitops-down`, `gitops-status`), 
 
 The operator version (channel and exact version) is pinned in the `idp-gitops` manifests, not here, so the pin
 reaches the cluster only when `bootstrap.revision` moves.
+
+## `config/<env>/crossplane.yaml`
+
+Crossplane's AWS identity ([ADR-0022](adr/0022-crossplane-install-provider-and-aws-identity.md),
+[ADR-0023](adr/0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md)). Optional: an environment
+without this file gets no Crossplane role. Read by stack 30 and by `make gitops-up`.
+
+| Key | Used by | Meaning |
+|---|---|---|
+| `role_name` | 30, gitops-up | IAM role the S3 provider assumes through the cluster's OIDC provider. `gitops-up` builds its ARN from the logged-in account, so no account id is stored |
+| `bucket_prefix` | 30 | Every Crossplane bucket name starts with `<bucket_prefix>-`; the role can reach no other bucket. Must start with `mlz-idp-` and must not overlap `state.bucket_prefix`. No environment's prefix may be a prefix of another's; the role is also limited to buckets in this account |
+| `provider.namespace` | 30, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
+| `provider.service_account` | 30, gitops-up | The S3 provider's fixed service account; the role trusts exactly this one. Must match the provider's `DeploymentRuntimeConfig` in `idp-gitops` |
 
 ## Secrets and credentials (environment only)
 
