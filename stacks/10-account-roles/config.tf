@@ -19,8 +19,11 @@ locals {
   config_dir = "${path.root}/../../config"
   account    = yamldecode(file("${local.config_dir}/account.yaml"))
 
+  # Account-scoped: env is "account" (matching the state key idp-rosa/account/...), and nothing here is cycled.
   tags = merge(local.account.tags, {
+    env   = "account"
     stack = "10-account-roles"
+    ttl   = "persistent"
   })
 }
 

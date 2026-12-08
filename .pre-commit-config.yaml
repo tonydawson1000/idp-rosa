@@ -59,6 +59,10 @@ repos:
         name: validate config/*/gitops.yaml
         files: ^config/[^/]+/gitops\.yaml$
         args: [--schemafile, config/schema/gitops.schema.json]
+      - id: check-jsonschema
+        name: validate config/*/crossplane.yaml
+        files: ^config/[^/]+/crossplane\.yaml$
+        args: [--schemafile, config/schema/crossplane.schema.json]
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.1

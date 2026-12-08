@@ -10,7 +10,8 @@
     "state",
     "account_roles",
     "budget",
-    "tags"
+    "tags",
+    "guardrails"
   ],
   "properties": {
     "project": {
@@ -95,6 +96,24 @@
           "description": "null disables the forecast alert"
         },
         "include_credits": {
+          "type": "boolean"
+        }
+      }
+    },
+    "guardrails": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "s3_block_public_access",
+        "access_analyzer"
+      ],
+      "properties": {
+        "s3_block_public_access": {
+          "description": "Account-wide S3 Block Public Access (all four settings)",
+          "type": "boolean"
+        },
+        "access_analyzer": {
+          "description": "IAM Access Analyzer, external-access type, in the account region",
           "type": "boolean"
         }
       }

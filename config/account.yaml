@@ -32,6 +32,15 @@ budget:
   # net-of-credits budget would read $0 and never alert.
   include_credits: false
 
+# Account-wide guardrails, applied by stack 10-account-roles (ADR-0024). They affect every bucket and role in the
+# account, including the pre-existing ROSA setup: check before turning one on.
+guardrails:
+  # S3 Block Public Access for the whole account: no bucket can be made public, whatever its own settings.
+  # Setting it to false (or destroying stack 10) removes it from the account; it doesn't just stop managing it.
+  s3_block_public_access: true
+  # IAM Access Analyzer (external access, free) in `region`: reports buckets, roles and keys shared outside the account.
+  access_analyzer: true
+
 tags:
   project: idp-rosa
   owner: platform-engineering # a team, not a person (no personal data in git; survives people moving on)
