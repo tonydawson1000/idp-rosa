@@ -56,6 +56,7 @@ nav:
       - "0020 GitOps bootstrap": adr/0020-gitops-bootstrap.md
       - "0021 Argo CD rights and account-specific objects": adr/0021-argocd-controller-rights-and-account-specific-objects.md
       - "0022 Crossplane install and AWS identity": adr/0022-crossplane-install-provider-and-aws-identity.md
+      - "0023 Argo CD rights guardrail and role ARN": adr/0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md
