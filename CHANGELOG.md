@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(scripts):** apply crossplane runtime config and check argo cd rights in gitops-up
 - **feat(cluster-iam):** add the crossplane s3 provider role and account guardrails
 - **docs(adr):** guard argo cd rights with an admission policy and derive the role arn
 - **docs(adr):** decide argo cd controller rights and the crossplane install
