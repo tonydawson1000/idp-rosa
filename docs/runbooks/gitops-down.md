@@ -4,9 +4,11 @@
 before `make cluster-down`: destroying the cluster deletes nothing inside it first, so nothing cascades.
 **Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform.
 
-**What is lost:** Argo CD (instance, Applications, the `platform` project) and the OpenShift GitOps operator.
+**What is lost:** Argo CD (instance, Applications, every project), the OpenShift GitOps operator, and the bootstrap's
+controller roles and admission policy.
 **What is kept:** everything Argo CD deployed, now unmanaged, and the AWS resources behind any Crossplane resources
-([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)); the Argo CD and OLM CRDs. The next
+([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)); the Argo CD and OLM CRDs; `crossplane-system` and Crossplane's runtime configuration (Crossplane keeps running,
+unmanaged; `make crossplane-down` detaches it). The next
 `make gitops-up` adopts what is already running.
 
 ## Steps
@@ -19,12 +21,12 @@ before `make cluster-down`: destroying the cluster deletes nothing inside it fir
     2. removes ApplicationSets, keeping their Applications;
     3. removes finalizers from Applications;
     4. deletes each Application, checking first that it has no finalizer, orphaning what it deployed;
-    5. deletes the `platform-root` and `platform` projects and the Argo CD instance, while the operator can still
-       clean it up;
+    5. deletes every project and the Argo CD instance, while the operator can still clean it up;
     6. removes the operator;
     7. clears any Argo CD instance the operator recreated before it stopped (its cleanup finalizer would otherwise
        block the namespace forever) and that instance's cluster roles. This is safe because no Applications remain;
-    8. deletes the `openshift-gitops` and `openshift-gitops-operator` namespaces.
+    8. removes the bootstrap's `idp-argocd-controller-*` roles and the `idp-argocd-rbac-guardrails` admission policy;
+    9. deletes the `openshift-gitops` and `openshift-gitops-operator` namespaces.
 
 Takes under a minute.
 

@@ -73,7 +73,7 @@ Read by `scripts/gitops.sh` (`make gitops-up`, `gitops-down`, `gitops-status`), 
 |---|---|
 | `bootstrap.repo_url` | HTTPS URL of the `idp-gitops` repository |
 | `bootstrap.revision` | Full 40-character commit SHA of `idp-gitops` to apply. Tags and branches are refused. Move it in a pull request to roll out a bootstrap change, such as an operator upgrade. `GITOPS_REVISION=<sha>` overrides it for one run; the commit must be on `main` unless `ALLOW_UNMERGED=yes` (testing a branch) |
-| `bootstrap.path` | Folder holding `operator/` (phase 1) and `argocd/` (phase 2), e.g. `bootstrap/idp-sandbox` |
+| `bootstrap.path` | Folder holding `operator/` (phase 1), `argocd/` (phase 2) and, optionally, `crossplane/` (phase 3, Crossplane's runtime configuration with the AWS role filled in from `crossplane.yaml`), e.g. `bootstrap/idp-sandbox` |
 
 The operator version (channel and exact version) is pinned in the `idp-gitops` manifests, not here, so the pin
 reaches the cluster only when `bootstrap.revision` moves.
