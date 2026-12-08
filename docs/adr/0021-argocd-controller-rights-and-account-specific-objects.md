@@ -1,6 +1,6 @@
 # 0021 Grant Argo CD extra rights, and apply account-specific objects, from the bootstrap only
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0023](0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md)
 - **Date:** 2026-12-07
 - **Deciders:** platform engineering
 

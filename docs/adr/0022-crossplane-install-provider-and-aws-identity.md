@@ -1,6 +1,6 @@
 # 0022 Install Crossplane v2 through Argo CD, with the community S3 provider and a web-identity role
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [0023](0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md)
 - **Date:** 2026-12-08
 - **Deciders:** platform engineering
 

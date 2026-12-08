@@ -25,5 +25,6 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0018](0018-git-host-neutral-workflow.md) | Keep the Git workflow independent of the git host | Accepted |
 | [0019](0019-keep-crossplane-resources-across-rebuilds.md) | Keep Crossplane-managed resources across cluster rebuilds; purge only on request | Accepted |
 | [0020](0020-gitops-bootstrap.md) | Bootstrap OpenShift GitOps with a pinned, scripted up/down layer | Accepted (amended by 0021) |
-| [0021](0021-argocd-controller-rights-and-account-specific-objects.md) | Grant Argo CD extra rights, and apply account-specific objects, from the bootstrap only | Accepted |
-| [0022](0022-crossplane-install-provider-and-aws-identity.md) | Install Crossplane v2 through Argo CD, with the community S3 provider and a web-identity role | Accepted |
+| [0021](0021-argocd-controller-rights-and-account-specific-objects.md) | Grant Argo CD extra rights, and apply account-specific objects, from the bootstrap only | Accepted (amended by 0023) |
+| [0022](0022-crossplane-install-provider-and-aws-identity.md) | Install Crossplane v2 through Argo CD, with the community S3 provider and a web-identity role | Accepted (amended by 0023) |
+| [0023](0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md) | Give Argo CD only aggregated rights, guard them with an admission policy, and derive the provider role ARN | Accepted |
