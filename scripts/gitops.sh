@@ -79,7 +79,10 @@ apps_with_finalizers() {
     jq -r '.items[] | select((.metadata.finalizers // []) | length > 0) | "\(.kind)/\(.metadata.name): \(.metadata.finalizers | join(","))"'
 }
 root_app() { echo "${CL_CLUSTER}-root"; }
-app_synced() { [[ "$(get application "$1" -n "$ARGO_NS" -o jsonpath='{.status.sync.status}')" == Synced ]]; }
+# Synced at exactly this commit (the root follows main; an older "Synced" says nothing about what main holds now).
+app_synced_at() {
+  [[ "$(get application "$1" -n "$ARGO_NS" -o jsonpath='{.status.sync.status}/{.status.sync.revision}')" == "Synced/$2" ]]
+}
 drc_crd_established() {
   oc wait --for=condition=Established crd/deploymentruntimeconfigs.pkg.crossplane.io --timeout=5s
 }
@@ -88,7 +91,7 @@ crossplane_in_git() { # any Application in the Crossplane install project
     jq -r '.items[] | select(.spec.project == "platform-crossplane-install") | .metadata.name')" ]]
 }
 # Phase 3 can start once Crossplane's kinds exist, or is not needed once the root has synced without Crossplane.
-phase3_decidable() { drc_crd_established || { app_synced "$(root_app)" && ! crossplane_in_git; }; }
+phase3_decidable() { drc_crd_established || { app_synced_at "$(root_app)" "$MAIN_HEAD" && ! crossplane_in_git; }; }
 route_host() { get route "${ARGO_INSTANCE}-server" -n "$ARGO_NS" -o jsonpath='{.spec.host}'; }
 
 # ---- Fetch and render the bootstrap ------------------------------------------------------------------------
@@ -110,6 +113,8 @@ fetch_bootstrap() {
     echo "   WARNING: applying $revision, which is NOT on main (ALLOW_UNMERGED=yes)"
     git -C "$SRC" fetch -q origin "$revision" || die "can't fetch $revision"
   fi
+  # The commit the root application must have synced before phase 3 decides whether Crossplane is in git.
+  MAIN_HEAD="$(git -C "$SRC" rev-parse origin/main)"
   git -C "$SRC" -c advice.detachedHead=false checkout -q "$revision"
   BOOT="$SRC/$path"
   [[ -d "$BOOT/operator" && -d "$BOOT/argocd" ]] || die "$path in $repo@$revision has no operator/ and argocd/ folders"
@@ -270,10 +275,13 @@ do_up() {
   oc apply --server-side --force-conflicts --field-manager="$FIELD_MANAGER" -f "$phase2"
   check_default_project_empty
 
+  # Don't wait for Argo CD's next poll of git: ask it to re-read main now.
+  oc annotate application "$(root_app)" -n "$ARGO_NS" argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1 || true
+
   if [[ -d "$BOOT/crossplane" ]]; then
     # Before waiting for the root: the Crossplane packages can't become healthy without their runtime configuration.
     say "Phase 3: Crossplane runtime configuration (waiting for Crossplane's kinds, or for the root to sync without it)"
-    wait_until 900 "Crossplane's DeploymentRuntimeConfig kind, or $(root_app) Synced without Crossplane" phase3_decidable
+    wait_until 900 "Crossplane's DeploymentRuntimeConfig kind, or $(root_app) Synced at main (${MAIN_HEAD:0:12}) without Crossplane" phase3_decidable
     if drc_crd_established >/dev/null 2>&1; then
       phase3="$(render_phase3 "$BOOT/crossplane")"
       oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase3" >/dev/null
