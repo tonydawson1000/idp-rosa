@@ -1,6 +1,6 @@
 # 0020 Bootstrap OpenShift GitOps with a pinned, scripted up/down layer
 
-- **Status:** Accepted
+- **Status:** Accepted; controller rights made precise by [0021](0021-argocd-controller-rights-and-account-specific-objects.md)
 - **Date:** 2026-12-07
 - **Deciders:** platform engineering
 

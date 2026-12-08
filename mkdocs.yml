@@ -54,6 +54,8 @@ nav:
       - "0018 Git-host-neutral workflow": adr/0018-git-host-neutral-workflow.md
       - "0019 Keep Crossplane resources across rebuilds": adr/0019-keep-crossplane-resources-across-rebuilds.md
       - "0020 GitOps bootstrap": adr/0020-gitops-bootstrap.md
+      - "0021 Argo CD rights and account-specific objects": adr/0021-argocd-controller-rights-and-account-specific-objects.md
+      - "0022 Crossplane install and AWS identity": adr/0022-crossplane-install-provider-and-aws-identity.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md
