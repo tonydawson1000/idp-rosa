@@ -9,6 +9,6 @@ bootstrap:
   repo_url: https://github.com/tonydawson1000/idp-gitops.git
   # Full commit SHA on idp-gitops main to apply. A tag or branch is refused: tags can be moved.
   # Moving this pin, in a reviewed PR, is how a bootstrap change (for example an operator upgrade) reaches the cluster.
-  revision: cd2e7595585d0d387ebbcc9712ba866970708026
+  revision: 8c2d7b1bdcfbdab410721dc48327b456de97a3c2
   # Folder holding operator/ (phase 1), argocd/ (phase 2) and, optionally, crossplane/ (phase 3).
   path: bootstrap/idp-sandbox
