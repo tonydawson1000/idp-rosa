@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# READ-ONLY inventory of things in the account/region that cost money while idle.
+# READ-ONLY inventory of things in the account/region that cost money while idle, and of the Azure resource groups
+# the platform manages.
 # Use at end of day to confirm `make cluster-down` left nothing billable behind, and to spot orphans.
 # Usage: scripts/cost-check.sh
 set -uo pipefail
@@ -99,7 +100,52 @@ done < <("${AWS[@]}" --output text ec2 describe-security-groups \
   --query 'SecurityGroups[].[GroupId, Tags[?Key==`api.openshift.com/name`]|[0].Value, Tags[?Key==`api.openshift.com/id`]|[0].Value]')
 [[ "$found" == 0 ]] && echo "  (none)"
 
+# Azure (ADR-0025): the resource groups Crossplane manages, and anything inside them. Read-only; never prints an ID.
+# One section per environment that has config/<env>/azure.yaml.
+azure_section() {
+  local cfg="$1" env sub_name prefix idrg sub today
+  env="$(basename "$(dirname "$cfg")")"
+  sub_name="$(awk '$1 == "subscription_name:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
+  prefix="$(awk '$1 == "group_prefix:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
+  idrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"  # stack 35's identity group
+  echo
+  echo "== Azure resource groups for $env (subscription $sub_name, groups $prefix-*)"
+  sub="${ARM_SUBSCRIPTION_ID:-}"
+  if ! command -v az >/dev/null 2>&1; then echo "  (skipped: az isn't installed)"; return; fi
+  if [[ -z "$sub" ]]; then echo "  (skipped: ARM_SUBSCRIPTION_ID isn't set; see the Azure identity up runbook)"; return; fi
+  if [[ "$(az account show --subscription "$sub" --query name -o tsv 2>/dev/null)" != "$sub_name" ]]; then
+    echo "  (skipped: not logged in to Azure, or ARM_SUBSCRIPTION_ID isn't the subscription named $sub_name: az login)"
+    return
+  fi
+  today="$(date -u +%Y-%m-%d)"
+  printf '  %-44s %-10s %-11s %-9s %s\n' "Group" "Location" "ttl" "Resources" "Status"
+  local found=0 other=0 name loc ttl managed n status
+  while IFS=$'\t' read -r name loc ttl managed; do
+    [[ -z "$name" ]] && continue
+    if [[ "$name" != "$prefix-"* && "$managed" != "crossplane" && "$name" != "$idrg" ]]; then
+      other=$((other + 1))
+      continue
+    fi
+    found=1
+    n="$(az resource list --subscription "$sub" -g "$name" --query 'length(@)' -o tsv 2>/dev/null || echo "?")"
+    status="ok (empty groups are free)"
+    [[ "$n" != "0" ]] && status="HAS RESOURCES: check what they cost (az resource list -g $name)"
+    [[ "$ttl" == "None" || -z "$ttl" ]] && ttl="-"
+    [[ "$ttl" != "-" && ! "$ttl" > "$today" ]] && status="TTL PASSED: delete it through git (remove the request); $status"
+    [[ "$name" != "$prefix-"* ]] && status="NOT NAMED $prefix-*: investigate (the Azure policy should deny this)"
+    [[ "$name" == "$idrg" ]] && status="platform identity (stack 35-azure-identity; managed identities are free)"
+    printf '  %-44s %-10s %-11s %-9s %s\n' "$name" "$loc" "$ttl" "$n" "$status"
+  done < <(az group list --subscription "$sub" \
+    --query "[].[name, location, tags.ttl, tags.\"idp:managed-by\"]" -o tsv 2>/dev/null)
+  [[ "$found" == 0 ]] && echo "  (none)"
+  echo "  Other groups in the subscription (not ours; report only): $other"
+}
+for cfg in "$ROOT"/config/*/azure.yaml; do
+  [[ -f "$cfg" ]] && azure_section "$cfg"
+done
+
 echo
 echo "Expected while a cluster is up: its workers, its ingress load balancer and that load balancer's public IP."
 echo "Expected after 'make cluster-down': no $PROJECT-tagged instances or load balancers, no extra public IP;"
 echo "the sandbox NAT gateway + its EIP remain (persistent 20-network layer); no LEFTOVER security groups."
+echo "Azure: groups Crossplane created stay after cluster-down (adopted on rebuild, ADR-0019); empty groups cost nothing."
