@@ -263,8 +263,8 @@ render_phase3() {
         .serviceAccountToken.audience? == $aud))
     | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name // "")"')"
   if [[ -n "$names" ]]; then
-    [[ -f "$AZ_CFG" && "$names" == "provider-azure-azure/$(az_cfg service_account)" ]] ||
-      die "only DeploymentRuntimeConfig provider-azure-azure may mount an $AZ_AUDIENCE token, with the service account in config/$ENV/azure.yaml"
+    [[ -f "$AZ_CFG" && "$names" == "provider-family-azure/$(az_cfg service_account)" ]] ||
+      die "only DeploymentRuntimeConfig provider-family-azure may mount an $AZ_AUDIENCE token, with the service account in config/$ENV/azure.yaml"
   fi
   # Plain string replacement (no sed: the ARN never meets a regex or the command line).
   local content
