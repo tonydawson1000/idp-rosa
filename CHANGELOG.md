@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(cluster-iam):** add the azure identity stack for crossplane resource groups
 - **fix(scripts):** check bootstrap rbac without argo cd kinds on a fresh cluster
 - **fix(config):** pin the bootstrap with the s3 provider's sts token audience
 - **fix(scripts):** wait for argo cd to sync main before skipping crossplane phase 3
