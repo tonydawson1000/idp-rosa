@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp-rosa/azure.schema.json",
+  "title": "idp-rosa Crossplane Azure identity (per environment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["subscription_name", "location", "identity", "group_prefix", "required_tags", "provider"],
+  "properties": {
+    "subscription_name": {
+      "description": "Display name of the Azure subscription; stack 35 and gitops-up refuse any other",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "location": {
+      "description": "Azure region for the identity and every Crossplane resource group",
+      "type": "string",
+      "pattern": "^[a-z0-9]+$"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "resource_group"],
+      "properties": {
+        "name": {
+          "description": "User-assigned managed identity name",
+          "type": "string",
+          "pattern": "^idp-[a-z0-9-]{1,60}$"
+        },
+        "resource_group": {
+          "description": "Resource group that holds the identity; must not start with group_prefix",
+          "type": "string",
+          "pattern": "^idp-[a-z0-9-]{1,60}$"
+        }
+      }
+    },
+    "group_prefix": {
+      "description": "Every Crossplane resource group name starts with '<group_prefix>-'",
+      "type": "string",
+      "pattern": "^mlz-idp-[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 30
+    },
+    "required_tags": {
+      "description": "Tag keys every Crossplane resource group must carry",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9:-]{0,40}$"}
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "service_account"],
+      "properties": {
+        "namespace": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"},
+        "service_account": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}
+      }
+    }
+  }
+}

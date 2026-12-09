@@ -36,7 +36,7 @@ esac
 if [[ "$ACTION" == "destroy" ]]; then
   case "$STACK" in
     00-bootstrap) die "refusing to destroy the state bucket stack (see docs/runbooks/bootstrap-new-account.md)" ;;
-    10-* | 20-* | 30-*)
+    10-* | 20-* | 30-* | 35-*)
       [[ "${CONFIRM_FOUNDATION_DESTROY:-}" == "yes" ]] ||
         die "$STACK is a persistent foundation layer. Re-run with CONFIRM_FOUNDATION_DESTROY=yes if you really mean it."
       ;;
@@ -49,6 +49,14 @@ case "$STACK" in
       die "RHCS_CLIENT_ID / RHCS_CLIENT_SECRET (Red Hat service account) must be set for $STACK"
     ;;
 esac
+
+# Azure stacks (ADR-0025): the subscription comes from the private environment file, the sign-in from the Azure CLI.
+if [[ "$STACK" == 35-* && "$ACTION" =~ ^(plan|apply|destroy)$ ]]; then
+  [[ "${ARM_SUBSCRIPTION_ID:-}" =~ ^[0-9a-fA-F-]{36}$ ]] ||
+    die "ARM_SUBSCRIPTION_ID must be set for $STACK (kept out of git; see config/<env>/azure.yaml in docs/configuration.md)"
+  command -v az >/dev/null && az account show >/dev/null 2>&1 ||
+    die "$STACK signs in with the Azure CLI: run 'az login' first"
+fi
 
 if [[ "$STACK" == 10-* && "$ACTION" =~ ^(plan|apply)$ && -z "${TF_VAR_budget_alert_emails:-}" ]]; then
   die "TF_VAR_budget_alert_emails must be set for $STACK (kept out of git), e.g. export TF_VAR_budget_alert_emails='[\"team@example.com\"]'"

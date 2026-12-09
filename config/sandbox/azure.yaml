@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../schema/azure.schema.json
+#
+# Crossplane's Azure identity for the "sandbox" environment (ADR-0025). Read by stack 35-azure-identity (the managed
+# identity, its federated credential, its role and the Azure Policy guardrails) and by `make gitops-up` (to look up the
+# identity's client ID and check its trust). Subscription and tenant IDs are never in git: ARM_SUBSCRIPTION_ID comes
+# from your private environment file.
+
+# The subscription stack 35 and gitops-up must be pointed at, checked by its display name so a different subscription
+# selected by ARM_SUBSCRIPTION_ID is refused. Named "mlz-idp-<env>" like the platform's other resources, so it can't be
+# confused with a default-named one. Not a secret. To move to another subscription: change this, ARM_SUBSCRIPTION_ID,
+# and re-apply stack 35.
+subscription_name: mlz-idp-sandbox
+
+# Region for the identity and, enforced by Azure Policy, for every resource group Crossplane creates.
+location: uksouth
+
+# The managed identity Crossplane's Azure provider signs in as, and the group that holds it. The group name must not
+# start with group_prefix: Crossplane must never manage its own identity's group.
+identity:
+  name: idp-sandbox-crossplane-azure
+  resource_group: idp-sandbox-platform-identity
+
+# Every resource group Crossplane creates is named "<group_prefix>-<team>-<request>" and tagged
+# idp:managed-by=crossplane; Azure Policy denies any Crossplane-tagged group outside the prefix or region, or missing
+# a required tag. Same convention as the S3 bucket prefix (config/<env>/crossplane.yaml).
+group_prefix: mlz-idp-sandbox
+
+# Tags every Crossplane resource group must carry (ADR-0024's set plus the IDP request tags).
+required_tags: [project, owner, cost-center, managed-by, env, ttl, "idp:team", "idp:request"]
+
+# The provider's fixed service account, which the federated credential trusts exactly. Must match the Azure
+# provider's DeploymentRuntimeConfig in idp-gitops (bootstrap/<cluster>/crossplane/).
+provider:
+  namespace: crossplane-system
+  service_account: crossplane-provider-azure
