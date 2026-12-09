@@ -4,7 +4,7 @@
 example an operator upgrade). Safe to re-run: it changes nothing that is already as it should be.
 **Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform. Needs the cluster from `40-cluster`.
 
-It applies the bootstrap from `idp-gitops` at the pinned commit, in three phases:
+It applies the bootstrap from `idp-gitops` at the pinned commit, in up to four phases:
 
 1. Installs the pinned OpenShift GitOps operator.
 2. Configures the default Argo CD instance (OpenShift login only, no local admin), gives its controller only the
@@ -16,6 +16,11 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in three phases
    provider's carries the AWS role: the script builds its ARN from the account you're logged in to and
    `config/<env>/crossplane.yaml`, checks that the role exists and trusts exactly the provider's service account,
    and never prints it.
+4. When the Azure provider is in git ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md)):
+   waits for the Azure provider family's kinds, then applies the Azure provider's sign-in. It reads the subscription
+   from `ARM_SUBSCRIPTION_ID`, checks its name against `config/<env>/azure.yaml`, looks up the tenant and the managed
+   identity's client ID, checks the identity trusts exactly this cluster's issuer and the provider's service account,
+   and never prints an ID. Needs an Azure sign-in (`az login`).
 
 It then waits until the root application is `Synced` and `Healthy`, and checks that the Argo CD controller holds no
 RBAC escalation, operator, cluster-configuration or user rights.
@@ -23,7 +28,8 @@ RBAC escalation, operator, cluster-configuration or user rights.
 ## Steps
 
 1. Load your environment and log in to AWS ([Logging in](../getting-started/workstation-setup.md#logging-in)):
-   `set -a; . ~/.config/idp-rosa/env; set +a`. The cluster must be up: `make status`.
+   `set -a; . ~/.config/idp-rosa/env; set +a`. The cluster must be up: `make status`. If the Azure provider is in
+   git, check your Azure sign-in too: `az account show` (else `az login`).
 2. Check the pin: `bootstrap.revision` in `config/<env>/gitops.yaml` is the `idp-gitops` commit to apply.
 3. `make gitops-up` (sandbox) or `make gitops-up ENV=<env>`. Takes a few minutes. It prints the Argo CD URL at the end.
    The URL changes with every cluster rebuild (it contains the cluster's domain): take it from this output or from
@@ -72,6 +78,9 @@ Upgrades go through review and are tested on `sandbox` before any other environm
 | `the bootstrap grants Argo CD rights it must never have` | A role in `bootstrap/<cluster>/argocd/` uses `*`, `impersonate`, or `escalate`/`bind` without `resourceNames` | Narrow the role in `idp-gitops` (ADR-0023) |
 | `can't parse the rendered RBAC` with `no matches for kind "AppProject"` | An older `gitops.sh` checked the whole bootstrap before the operator existed (fresh cluster) | Update the repo: the check now reads only the role documents |
 | Crossplane resources show `AssumeRoleWithWebIdentity ... StatusCode: 403` | The provider's token audience or subject doesn't match the role's trust | Decode the token's claims in the provider pod (`iss`, `aud`, `sub`; never print the token). `aud` must be `sts.amazonaws.com` (set by `eks.amazonaws.com/audience` in the provider's runtime config; ROSA defaults to `openshift`) |
+| `the Azure provider needs an Azure sign-in` / `ARM_SUBSCRIPTION_ID must be set` | No `az login`, or the subscription isn't in your environment file | `az login`; add `ARM_SUBSCRIPTION_ID` ([Azure identity up](azure-identity-up.md)) |
+| `managed identity ... not found` / `must have exactly one federated credential ...` | Stack `35-azure-identity` not applied, or its trust doesn't match this cluster | Apply or re-apply stack 35 ([Azure identity up](azure-identity-up.md)) |
+| The Azure smoke-test group stays `Synced=False` with `AADSTS700211` or `AADSTS70021` | The token's issuer, subject or audience doesn't match the federated credential | Check the provider pod's projected token audience is `api://AzureADTokenExchange` and the service account is `crossplane-provider-azure`; never print the token |
 | `IAM role ... not found` / `doesn't trust exactly ...` | Stack `30-cluster-iam` not applied, or `crossplane.yaml` changed without applying it | `make plan STACK=30-cluster-iam`, review, apply ([foundation up](foundation-up.md)) |
 | Timed out waiting for Crossplane's `DeploymentRuntimeConfig` kind | The `crossplane` application can't install the chart | Open the `crossplane` application in Argo CD; check the `platform-crossplane-install` project allows every kind it reports |
 | `the Argo CD controller still holds rights it must not have` | The operator hasn't applied aggregated roles, or a role grants too much | `oc get clusterrole openshift-gitops-openshift-gitops-argocd-application-controller -o yaml` (expect an `aggregationRule` and no own rules); re-run |
