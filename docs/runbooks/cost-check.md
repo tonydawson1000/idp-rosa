@@ -6,8 +6,14 @@
 - running EC2, split into `project=idp-rosa` and everything else
 - NAT gateways, Elastic IPs (with what each is attached to), load balancers (with their `project` and cluster
   name), unattached EBS volumes
+- for each environment with `config/<env>/azure.yaml`: the Azure resource groups the platform manages (named
+  `<group_prefix>-*` or tagged `idp:managed-by=crossplane`), the platform identity group from
+  `35-azure-identity`, how many resources each holds and whether its `ttl` tag has passed; other groups in the
+  subscription are only counted ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md))
 
 Run it with the AWS profile set and `rosa` logged in. The script passes the region from `config/account.yaml`.
+The Azure section also needs `az login` and `ARM_SUBSCRIPTION_ID` ([Azure identity up](azure-identity-up.md));
+without them it says it skipped, and the AWS sections still run. It never prints an Azure ID.
 
 ## What to expect
 
@@ -21,6 +27,11 @@ Run it with the AWS profile set and `rosa` logged in. The script passes the regi
 | Load balancers | our ingress NLB (`Project: idp-rosa`, `Cluster: <cluster>`) | none of ours |
 | Unattached EBS volumes | none | none |
 | Security groups left by deleted clusters | the live cluster's `<cluster-id>-vpce-private-router` group, `in use` | none: any `LEFTOVER` row is from an earlier cycle |
+| Azure resource groups | the identity group (1 resource) and each requested group, `ok` while empty | unchanged: Crossplane's groups stay and are adopted on rebuild ([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)) |
+
+Azure statuses: `HAS RESOURCES` means something billable may be inside: list it with
+`az resource list -g <group> -o table`. `TTL PASSED` means the request has expired: remove it from git so
+Crossplane deletes the group. `NOT NAMED <prefix>-*` should never appear (the Azure policy denies it): investigate.
 
 Anything of ours still listed after `cluster-down` is a possible orphan: see [orphan cleanup](orphan-cleanup.md).
 
@@ -34,6 +45,7 @@ Anything of ours still listed after `cluster-down` is a possible orphan: see [or
 | NAT gateway + EIP | **Yes** | `single_nat_gateway: true`; destroy `20-network` for long breaks |
 | VPC flow logs (CloudWatch ingest + storage) | Mostly no: little traffic without a cluster | `flow_logs.traffic_type: REJECT`, short `retention_days`, or `enabled: false` |
 | S3 state, Secrets Manager, IAM, OIDC | Negligible | none needed |
+| Azure resource groups and the managed identity | No: empty groups and managed identities are free | Keep groups empty; whatever a group holds bills on the subscription |
 
 Check current prices on the AWS ROSA and EC2 pricing pages. Rates aren't recorded here because they change.
 
