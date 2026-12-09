@@ -24,6 +24,7 @@ ENV="${2:-sandbox}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CFG="$ROOT/config/$ENV/gitops.yaml"
 XP_CFG="$ROOT/config/$ENV/crossplane.yaml"
+AZ_CFG="$ROOT/config/$ENV/azure.yaml"
 
 # Fixed by the OpenShift GitOps operator, not configuration.
 OP_NS=openshift-gitops-operator
@@ -35,14 +36,23 @@ FIELD_MANAGER=idp-gitops-bootstrap
 PHASE1_KINDS="Namespace OperatorGroup Subscription"
 PHASE2_KINDS="ArgoCD AppProject Application Namespace ClusterRole Role RoleBinding ValidatingAdmissionPolicy ValidatingAdmissionPolicyBinding"
 PHASE3_KINDS="DeploymentRuntimeConfig"
+PHASE4_KINDS="ClusterProviderConfig"
 CONTROLLER_SA="system:serviceaccount:$ARGO_NS:${ARGO_INSTANCE}-argocd-application-controller"
 # The placeholder in the S3 provider's runtime configuration (idp-gitops bootstrap/<cluster>/crossplane/).
 ROLE_ARN_PLACEHOLDER='${PROVIDER_ROLE_ARN}'
+# The placeholders in the Azure provider's sign-in (idp-gitops bootstrap/<cluster>/crossplane-azure/, ADR-0025).
+AZ_SUB_PLACEHOLDER='${AZURE_SUBSCRIPTION_ID}'
+AZ_TENANT_PLACEHOLDER='${AZURE_TENANT_ID}'
+AZ_CLIENT_PLACEHOLDER='${AZURE_CLIENT_ID}'
+AZ_AUDIENCE="api://AzureADTokenExchange"
+GUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "== $*"; }
 cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$CFG"; }
 xp_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$XP_CFG"; }
+# First value of a key in config/<env>/azure.yaml (keys are unique there; values have no spaces).
+az_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$AZ_CFG"; }
 
 [[ -f "$CFG" ]] || die "no GitOps config for env '$ENV' (expected config/$ENV/gitops.yaml)"
 
@@ -89,6 +99,9 @@ drc_crd_established() {
 crossplane_in_git() { # any Application in the Crossplane install project
   [[ -n "$(oc get applications.argoproj.io -n "$ARGO_NS" -o json |
     jq -r '.items[] | select(.spec.project == "platform-crossplane-install") | .metadata.name')" ]]
+}
+azure_cpc_crd_established() {
+  oc wait --for=condition=Established crd/clusterproviderconfigs.azure.m.upbound.io --timeout=5s
 }
 # Phase 3 can start once Crossplane's kinds exist, or is not needed once the root has synced without Crossplane.
 phase3_decidable() { drc_crd_established || { app_synced_at "$(root_app)" "$MAIN_HEAD" && ! crossplane_in_git; }; }
@@ -242,10 +255,71 @@ render_phase3() {
   # The role trusts only the STS audience; ROSA's webhook defaults to "openshift" (403 on AssumeRoleWithWebIdentity).
   [[ "$names" == "provider-aws-s3/true/sts.amazonaws.com" ]] ||
     die "the role annotation must be on DeploymentRuntimeConfig provider-aws-s3 only, with service account $sa and eks.amazonaws.com/audience: sts.amazonaws.com"
+  # Exactly one runtime configuration may mount an Azure-audience token: the Azure provider's, with the service account
+  # the managed identity trusts (ADR-0025). None, when Azure isn't in git yet.
+  names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg aud "$AZ_AUDIENCE" '
+    (if .kind == "List" then .items[] else . end)
+    | select(any(.spec.deploymentTemplate.spec.template.spec.volumes[]?.projected.sources[]?;
+        .serviceAccountToken.audience? == $aud))
+    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name // "")"')"
+  if [[ -n "$names" ]]; then
+    [[ -f "$AZ_CFG" && "$names" == "provider-azure-azure/$(az_cfg service_account)" ]] ||
+      die "only DeploymentRuntimeConfig provider-azure-azure may mount an $AZ_AUDIENCE token, with the service account in config/$ENV/azure.yaml"
+  fi
   # Plain string replacement (no sed: the ARN never meets a regex or the command line).
   local content
   content="$(cat "$out")"
   printf '%s\n' "${content/"$ROLE_ARN_PLACEHOLDER"/$arn}" >"$out"
+  echo "$out"
+}
+
+# Phase 4 (ADR-0025): the Azure provider's sign-in. Looks up the tenant and the managed identity's client ID read-only,
+# checks the identity trusts exactly this cluster's issuer and the provider's service account, and fills in the
+# placeholders. Never prints an ID.
+render_phase4() {
+  local dir="$1" out sub_name rg ident ns sa sub tenant client issuer fic count content objs p
+  [[ -f "$AZ_CFG" ]] || die "the Azure provider is in git but config/$ENV/azure.yaml doesn't exist"
+  sub_name="$(az_cfg subscription_name)" rg="$(az_cfg resource_group)" ident="$(az_cfg name)"
+  ns="$(az_cfg namespace)" sa="$(az_cfg service_account)"
+  [[ "$ident" =~ ^idp-[a-z0-9-]{1,60}$ && "$rg" =~ ^idp-[a-z0-9-]{1,60}$ ]] ||
+    die "config/$ENV/azure.yaml: invalid identity.name or identity.resource_group"
+  [[ "$ns" =~ ^[a-z0-9-]{1,63}$ && "$sa" =~ ^[a-z0-9-]{1,63}$ ]] ||
+    die "config/$ENV/azure.yaml: invalid provider.namespace or provider.service_account"
+  [[ "${ARM_SUBSCRIPTION_ID:-}" =~ $GUID_RE ]] ||
+    die "ARM_SUBSCRIPTION_ID must be set for the Azure provider (private environment file; see docs/configuration.md)"
+  command -v az >/dev/null && az account show >/dev/null 2>&1 || die "the Azure provider needs an Azure sign-in: run 'az login'"
+  sub="$ARM_SUBSCRIPTION_ID"
+  [[ "$(az account show --subscription "$sub" --query name -o tsv 2>/dev/null)" == "$sub_name" ]] ||
+    die "ARM_SUBSCRIPTION_ID isn't the subscription named '$sub_name' (config/$ENV/azure.yaml)"
+  tenant="$(az account show --subscription "$sub" --query tenantId -o tsv 2>/dev/null)"
+  client="$(az identity show --subscription "$sub" -g "$rg" -n "$ident" --query clientId -o tsv 2>/dev/null)" ||
+    die "managed identity $ident not found: apply stack 35-azure-identity first (docs/runbooks/azure-identity-up.md)"
+  [[ "$tenant" =~ $GUID_RE && "$client" =~ $GUID_RE ]] || die "unexpected tenant or client ID format"
+
+  # The identity must trust exactly this cluster's issuer, the provider's service account and Azure's audience.
+  issuer="$(oc get authentication.config.openshift.io cluster -o jsonpath='{.spec.serviceAccountIssuer}')"
+  [[ "$issuer" == https://* ]] || die "can't read this cluster's service account issuer"
+  fic="$(az identity federated-credential list --subscription "$sub" -g "$rg" --identity-name "$ident" -o json 2>/dev/null)" ||
+    die "can't list the federated credentials of $ident"
+  printf '%s' "$fic" | jq -e --arg iss "$issuer" --arg sub "system:serviceaccount:$ns:$sa" --arg aud "$AZ_AUDIENCE" '
+    length == 1 and .[0].issuer == $iss and .[0].subject == $sub and .[0].audiences == [$aud]' >/dev/null ||
+    die "$ident must have exactly one federated credential, trusting this cluster's issuer, system:serviceaccount:$ns:$sa and $AZ_AUDIENCE (re-apply stack 35-azure-identity)"
+
+  out="$(render "$dir" "$PHASE4_KINDS")"
+  for p in "$AZ_SUB_PLACEHOLDER" "$AZ_TENANT_PLACEHOLDER" "$AZ_CLIENT_PLACEHOLDER"; do
+    count="$(grep -cF "$p" "$out" || true)"
+    [[ "$count" == 1 ]] || die "crossplane-azure/ must contain each Azure placeholder exactly once (found $count)"
+  done
+  objs="$(oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -r '
+    [(if .kind == "List" then .items[] else . end) | "\(.apiVersion)/\(.kind)/\(.metadata.name)"] | join(",")')"
+  [[ "$objs" == "azure.m.upbound.io/v1beta1/ClusterProviderConfig/default" ]] ||
+    die "crossplane-azure/ may contain only the Azure ClusterProviderConfig 'default'"
+  # Plain string replacement: the IDs never meet a regex. (The subscription ID is on the az command lines above: an
+  # identifier, not a credential.)
+  content="$(cat "$out")"
+  content="${content/"$AZ_SUB_PLACEHOLDER"/$sub}"
+  content="${content/"$AZ_TENANT_PLACEHOLDER"/$tenant}"
+  printf '%s\n' "${content/"$AZ_CLIENT_PLACEHOLDER"/$client}" >"$out"
   echo "$out"
 }
 
@@ -267,7 +341,7 @@ controller_rights_held() {
 controller_rights_dropped() { [[ -z "$(controller_rights_held)" ]]; }
 
 do_up() {
-  local phase1 phase2 phase3 bad
+  local phase1 phase2 phase3 phase4 bad
   cluster_login "$ENV"
   say "Cluster $CL_CLUSTER ($CL_API)"
   fetch_bootstrap
@@ -304,6 +378,21 @@ do_up() {
     else
       echo "   Crossplane isn't in git for $CL_CLUSTER yet; skipped"
     fi
+  fi
+
+  if [[ -d "$BOOT/crossplane-azure" ]]; then
+    # Before waiting for the root: the Azure smoke test can't become healthy without the provider's sign-in.
+    say "Phase 4: Azure provider sign-in (waiting for the Azure provider family's kinds)"
+    wait_until 900 "the Azure ClusterProviderConfig kind (provider-family-azure installed by Argo CD)" azure_cpc_crd_established
+    phase4="$(render_phase4 "$BOOT/crossplane-azure")"
+    # Errors could quote field values: show them with any ID masked.
+    if ! oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase4" >/dev/null 2>"$CL_TMP/phase4.err"; then
+      sed -E 's/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/<id>/g' "$CL_TMP/phase4.err" >&2
+      rm -f "$phase4" "$CL_TMP/phase4.err"
+      die "couldn't apply the Azure provider's sign-in"
+    fi
+    rm -f "$phase4" "$CL_TMP/phase4.err"
+    echo "   applied: clusterproviderconfig.azure.m.upbound.io/default (IDs not shown)"
   fi
 
   say "Waiting for $(root_app) to be Synced and Healthy"
