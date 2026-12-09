@@ -139,10 +139,23 @@ render() {
   echo "$out"
 }
 
+# Only the Role and ClusterRole documents of a rendered file. The check below must not need the Argo CD kinds, which
+# a fresh cluster doesn't have until the operator is installed; roles are built in.
+rbac_documents() {
+  awk '
+    function flush() { if (keep) printf "%s---\n", doc; doc = ""; keep = 0 }
+    /^---$/ { flush(); next }
+    { doc = doc $0 "\n"; if ($0 ~ /^kind: (ClusterRole|Role)$/) keep = 1 }
+    END { flush() }' "$1"
+}
+
 # Refuse roles in the bootstrap that grant wildcards, impersonation, or escalate/bind without naming the roles.
 check_bootstrap_rbac() {
-  local file="$1" bad
-  bad="$(oc create --dry-run=client -o json -f "$file" | jq -r '
+  local file="$1" roles bad
+  roles="$CL_TMP/rbac-check.yaml"
+  rbac_documents "$file" >"$roles"
+  [[ -s "$roles" ]] || return 0
+  bad="$(oc create --dry-run=client -o json -f "$roles" | jq -r '
     (if .kind == "List" then .items[] else . end)
     | select(.kind == "ClusterRole" or .kind == "Role") as $r
     | ($r.rules // [])[]
