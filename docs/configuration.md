@@ -91,6 +91,22 @@ without this file gets no Crossplane role. Read by stack 30 and by `make gitops-
 | `provider.namespace` | 30, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
 | `provider.service_account` | 30, gitops-up | The S3 provider's fixed service account; the role trusts exactly this one. Must match the provider's `DeploymentRuntimeConfig` in `idp-gitops` |
 
+## `config/<env>/azure.yaml`
+
+Crossplane's Azure identity ([ADR-0025](adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md)).
+Read by stack 35 and by `make gitops-up`. Subscription and tenant IDs are never stored here.
+
+| Key | Used by | Meaning |
+|---|---|---|
+| `subscription_name` | 35, gitops-up | Display name of the Azure subscription; any other subscription selected by `ARM_SUBSCRIPTION_ID` is refused |
+| `location` | 35 | Region of the identity and, enforced by Azure Policy, of every Crossplane resource group |
+| `identity.name` | 35, gitops-up | Managed identity the Azure provider signs in as; `gitops-up` looks up its client ID by this name |
+| `identity.resource_group` | 35 | Group that holds the identity. Must not start with `group_prefix` |
+| `group_prefix` | 35 | Every Crossplane resource group is named `<group_prefix>-<team>-<request>`; Azure Policy denies Crossplane-tagged groups outside it. Must start with `mlz-idp-` |
+| `required_tags` | 35 | Tag keys every Crossplane resource group must carry |
+| `provider.namespace` | 35, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
+| `provider.service_account` | 35, gitops-up | The Azure provider's fixed service account; the federated credential trusts exactly this one. Must match its `DeploymentRuntimeConfig` in `idp-gitops` |
+
 ## Secrets and credentials (environment only)
 
 | Variable | Purpose |
@@ -98,6 +114,7 @@ without this file gets no Crossplane role. Read by stack 30 and by `make gitops-
 | `AWS_PROFILE` | AWS credentials for Terraform and the AWS CLI |
 | `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` | Red Hat service account for the RHCS Terraform provider |
 | `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git: treat the repo as readable by anyone. Needed for `10-account-roles` |
+| `ARM_SUBSCRIPTION_ID` | The Azure subscription for stack 35 and `gitops-up` (ADR-0025). Sign in with `az login`; the name of the subscription must match `subscription_name` in `config/<env>/azure.yaml` |
 
 ## Network guards
 

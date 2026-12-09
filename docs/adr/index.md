@@ -29,3 +29,4 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0022](0022-crossplane-install-provider-and-aws-identity.md) | Install Crossplane v2 through Argo CD, with the community S3 provider and a web-identity role | Accepted (amended by 0023) |
 | [0023](0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md) | Give Argo CD only aggregated rights, guard them with an admission policy, and derive the provider role ARN | Accepted |
 | [0024](0024-account-guardrails-and-bucket-cost-visibility.md) | Keep account guardrails in stack 10, and make Crossplane buckets visible on cost | Accepted |
+| [0025](0025-azure-resource-groups-through-crossplane-with-workload-identity.md) | Reach Azure through Crossplane with workload identity federation, starting with resource groups | Accepted |

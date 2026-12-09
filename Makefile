@@ -5,8 +5,9 @@ ENV   ?= sandbox
 STACK ?=
 
 FOUNDATION_STACKS := 10-account-roles 20-network 30-cluster-iam
+AZURE_STACKS      := 35-azure-identity # ADR-0025: applied on its own, needs az login (not in foundation-up)
 CLUSTER_STACK     := 40-cluster
-ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(CLUSTER_STACK)
+ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(AZURE_STACKS) $(CLUSTER_STACK)
 
 TF := scripts/tf.sh
 
