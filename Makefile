@@ -12,7 +12,7 @@ ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(AZURE_STACKS) $(CLUSTER
 TF := scripts/tf.sh
 
 .DEFAULT_GOAL := help
-.PHONY: help preflight bootstrap init plan apply destroy output \
+.PHONY: help preflight bootstrap init plan apply destroy output sandbox-up sandbox-down \
         foundation-plan foundation-up cluster-plan cluster-up cluster-down \
         cluster-login cluster-logout gitops-up gitops-down gitops-status \
         status cost-check fmt validate lint docs docs-serve diagrams \
@@ -60,6 +60,12 @@ cluster-up: ## Create the ROSA cluster (start of day)
 
 cluster-down: ## Destroy ONLY the ROSA cluster; foundations stay (end of day)
 	@$(TF) destroy $(CLUSTER_STACK) $(ENV)
+
+sandbox-up: ## Start of day in one command: sign-ins, preflight, cluster-up, gitops-up, summary (sandbox only)
+	@scripts/sandbox.sh up
+
+sandbox-down: ## End of day in one command: cluster-down (stack 40 only), cost-check, summary (sandbox only)
+	@scripts/sandbox.sh down
 
 cluster-login: ## Log in to the env's cluster as cluster-admin; prints the KUBECONFIG to export
 	@scripts/cluster-login.sh login $(ENV)

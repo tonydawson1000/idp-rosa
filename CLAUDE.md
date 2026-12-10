@@ -23,6 +23,7 @@ make preflight [ENV=sandbox]       # read-only checks; run before any apply
 make plan STACK=20-network         # plan one stack
 make foundation-plan|foundation-up # stacks 10-30
 make cluster-plan|cluster-up|cluster-down   # stack 40 only
+make sandbox-up|sandbox-down       # daily routine in one command: sign-ins, stack 40 auto-approved, gitops, summary
 make cluster-login|cluster-logout          # private kubeconfig for oc; password never on argv
 make gitops-up|gitops-status               # GitOps layer (ADR-0020), after cluster-up
 make gitops-down [CONFIRM_GITOPS_DOWN=yes] # dry run unless confirmed; keeps what Argo CD deployed
@@ -39,6 +40,7 @@ Credentials and private values come from the environment only: `AWS_PROFILE`, `R
 
 - **Never run apply/destroy (or `make *-up|*-down|apply|destroy` including `gitops-up|gitops-down`, `rosa create|delete|edit`) unless the user
   explicitly asks in this conversation.** Show the plan summary first. Don't use `AUTO_APPROVE=1` interactively.
+  Exception, the daily sandbox: when the user says "cluster up" run `make sandbox-up`; "tear down" or "destroy" the cluster, run `make sandbox-down` (both in the background, then report the summary). They auto-approve stack 40 only.
 - **Never touch the pre-existing ROSA cluster or anything prefixed `ManagedOpenShift`** (ADR-0007).
   Our account roles use prefix `idp`.
 - Never put secrets, account ids or credentials in git, config YAML, docs or command output summaries.
