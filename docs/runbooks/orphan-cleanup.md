@@ -23,24 +23,23 @@ Suspect anything in the sandbox VPC when `make output STACK=40-cluster` shows no
 3. **Security groups left by deleted clusters:** ROSA HCP creates a `<cluster-id>-vpce-private-router` security
    group for each cluster's PrivateLink endpoint and doesn't always delete it with the cluster, so one can be left
    after every `make cluster-down`. Each is free, but they pile up, count against the per-region security group
-   quota and stop the VPC being deleted. `make cost-check` marks them `LEFTOVER` when all of these are true:
-   it carries our `project=idp-rosa` tag, Red Hat no longer lists a cluster with that id, and no network interface
-   uses it. Delete only those:
+   quota and stop the VPC being deleted. A group is `LEFTOVER` only when **all** of these are true: it carries our
+   `project=idp-rosa` tag, its name is `<cluster-id>-vpce-private-router`, Red Hat no longer lists a cluster with
+   that id, and no network interface uses it. `make cost-check` and `make orphan-cleanup` use the same checks.
 
     ```bash
-    SG=<sg-id from the LEFTOVER row>
-    # Check again: our tag, the dead cluster's id, and 0 network interfaces
-    aws ec2 describe-security-groups --region eu-west-2 --group-ids "$SG" \
-      --query 'SecurityGroups[0].{name:GroupName,project:Tags[?Key==`project`]|[0].Value,cluster:Tags[?Key==`api.openshift.com/id`]|[0].Value}'
-    rosa list clusters                       # that cluster id must not be listed
-    aws ec2 describe-network-interfaces --region eu-west-2 --filters "Name=group-id,Values=$SG" \
-      --query 'length(NetworkInterfaces)'    # must be 0
-    aws ec2 delete-security-group --region eu-west-2 --group-id "$SG"
+    make orphan-cleanup                            # dry run: lists the groups and what it would delete
+    CONFIRM_ORPHAN_CLEANUP=yes make orphan-cleanup # deletes them
+    make orphan-cleanup                            # check: "Nothing to delete."
     ```
 
-    **What is lost:** nothing in use; the group only served the deleted cluster's endpoint. If AWS answers
-    `DependencyViolation`, something still references it: stop and investigate rather than forcing it.
-    Run `make cost-check` again: the row should be gone.
+    It is all or nothing: it deletes only when **every** group whose cluster is gone is `LEFTOVER`. If any one fails
+    a check (for example it still has a network interface), or `rosa` can't say which clusters exist, it deletes
+    nothing and names the group to look at. The groups of a live cluster are left alone. Groups without our tag
+    (the pre-existing cluster, `ManagedOpenShift`) are never considered.
+
+    **What is lost:** nothing in use; each group only served a deleted cluster's endpoint. If AWS answers
+    `DependencyViolation`, something still references the group: stop and investigate rather than forcing it.
 4. **Re-sync state:** `make plan STACK=<stack>` and import or remove until the plan is clean.
 
 !!! danger

@@ -12,7 +12,7 @@ ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(AZURE_STACKS) $(CLUSTER
 TF := scripts/tf.sh
 
 .DEFAULT_GOAL := help
-.PHONY: help preflight bootstrap init plan apply destroy output sandbox-up sandbox-down \
+.PHONY: help preflight bootstrap init plan apply destroy output sandbox-up sandbox-down orphan-cleanup \
         foundation-plan foundation-up cluster-plan cluster-up cluster-down \
         cluster-login cluster-logout gitops-up gitops-down gitops-status \
         status cost-check fmt validate lint docs docs-serve diagrams \
@@ -90,6 +90,9 @@ status: ## Show cluster outputs and ROSA cluster list (read-only)
 
 cost-check: ## Inventory of billable resources still running (read-only)
 	@scripts/cost-check.sh
+
+orphan-cleanup: ## Delete security groups left by deleted clusters, only if all are LEFTOVER (dry run unless CONFIRM_ORPHAN_CLEANUP=yes)
+	@CONFIRM_ORPHAN_CLEANUP=$(CONFIRM_ORPHAN_CLEANUP) scripts/orphan-cleanup.sh
 
 ## ---- Git workflow (ADR-0018) ---------------------------------------------
 hooks: ## Install pre-commit + commit-msg (Conventional Commits) git hooks

@@ -9,12 +9,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REGION="$(awk '$1 == "region:" { print $2; exit }' "$ROOT/config/account.yaml")"
 # shellcheck source=lib/rosa-login.sh
 . "$ROOT/scripts/lib/rosa-login.sh"
+# shellcheck source=lib/leftover-sgs.sh
+. "$ROOT/scripts/lib/leftover-sgs.sh"
 PROJECT="$(awk '$1 == "project:" { print $2; exit }' "$ROOT/config/account.yaml")"
 AWS=(aws --region "$REGION" --output table)
 
 echo "== ROSA clusters (all, incl. pre-existing)"
 # rosa needs the region explicitly; without it, it fails and looks like a login problem.
-LIVE_IDS=""  # ids of clusters Red Hat still knows about; empty if rosa failed
+LIVE_IDS=""  # ids of clusters Red Hat still knows about
+ROSA_OK=0    # 1 once rosa answered (LIVE_IDS is then trustworthy, even if empty)
 ensure_rosa_login || true  # script-only service-account login (lib/rosa-login.sh); rosa below reports any failure
 if ! out="$(AWS_REGION="$REGION" rosa list clusters 2>&1)"; then
   echo "  (rosa failed: $(printf '%s\n' "$out" | head -1))"
@@ -22,6 +25,7 @@ if ! out="$(AWS_REGION="$REGION" rosa list clusters 2>&1)"; then
 else
   printf '%s\n' "$out"
   LIVE_IDS="$(printf '%s\n' "$out" | awk 'NR > 1 { print $1 }')"
+  ROSA_OK=1
 fi
 
 echo
@@ -76,28 +80,15 @@ echo "== Unattached EBS volumes"
 
 echo
 echo "== Security groups left by deleted clusters (free, but one per cycle piles up and blocks VPC deletion)"
-# ROSA HCP creates a "<cluster-id>-vpce-private-router" security group for the PrivateLink endpoint and doesn't
-# always delete it with the cluster. It carries our tags, so list our ones and say which are safe to remove.
+# Classified by scripts/lib/leftover-sgs.sh; `make orphan-cleanup` deletes the LEFTOVER ones.
 printf '  %-22s %-12s %-34s %-5s %s\n' "Id" "Cluster" "Cluster id" "ENIs" "Status"
 found=0
-while read -r sg cluster cid; do
+while IFS=$'\t' read -r sg cluster cid _name enis status; do
   [[ -z "$sg" ]] && continue
   found=1
-  enis="$("${AWS[@]}" --output text ec2 describe-network-interfaces --filters "Name=group-id,Values=$sg" \
-    --query 'length(NetworkInterfaces)' 2>/dev/null || echo "?")"
-  if [[ -z "$LIVE_IDS" ]]; then
-    status="unknown (rosa failed)"
-  elif printf '%s\n' "$LIVE_IDS" | grep -qx "$cid"; then
-    status="in use (cluster exists)"
-  elif [[ "$enis" != "0" ]]; then
-    status="in use ($enis ENIs)"
-  else
-    status="LEFTOVER: safe to delete (see orphan cleanup)"
-  fi
+  [[ "$status" == LEFTOVER ]] && status="LEFTOVER: make orphan-cleanup"
   printf '  %-22s %-12s %-34s %-5s %s\n' "$sg" "$cluster" "$cid" "$enis" "$status"
-done < <("${AWS[@]}" --output text ec2 describe-security-groups \
-  --filters "Name=tag:project,Values=$PROJECT" "Name=tag-key,Values=api.openshift.com/id" \
-  --query 'SecurityGroups[].[GroupId, Tags[?Key==`api.openshift.com/name`]|[0].Value, Tags[?Key==`api.openshift.com/id`]|[0].Value]')
+done < <(leftover_sg_rows)
 [[ "$found" == 0 ]] && echo "  (none)"
 
 # Azure (ADR-0025): the resource groups Crossplane manages, and anything inside them. Read-only; never prints an ID.
