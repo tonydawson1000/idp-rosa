@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The daily sandbox routine in one command, with a result summary at the end.
 #
-#   scripts/sandbox.sh up     sign-ins -> preflight -> cluster-up -> gitops-up -> status
+#   scripts/sandbox.sh up     sign-ins -> preflight -> cluster-up -> gitops-up -> cluster-login -> status
 #   scripts/sandbox.sh down   sign-in  -> cluster-down -> cost-check
 #
 # Only the cluster layer (stack 40) is auto-approved, and only for the sandbox environment: it is rebuilt every day
@@ -100,6 +100,7 @@ if [[ "$ACTION" == "up" ]]; then
   step "preflight" make --no-print-directory preflight ENV="$ENV"
   step "cluster-up" env AUTO_APPROVE=1 make --no-print-directory cluster-up ENV="$ENV"
   step "gitops-up" make --no-print-directory gitops-up ENV="$ENV"
+  step "cluster-login" make --no-print-directory cluster-login ENV="$ENV"  # fresh kubeconfig for the new cluster
   step "status" make --no-print-directory gitops-status ENV="$ENV"
 else
   step "aws sign-in" aws_signin

@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(scripts):** add orphan-cleanup for security groups left by deleted clusters
 - **feat(scripts):** add one-command sandbox up and down with a result summary
 - **chore(config):** pin the gitops bootstrap to the git-managed activation policy
 - **feat(scripts):** cover the azure resource groups in the cost check

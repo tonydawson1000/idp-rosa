@@ -6,8 +6,8 @@
 
 `make sandbox-up` does this whole runbook for the `sandbox` and ends with a summary of each step and
 `RESULT: SUCCESS` or `FAILED`. It checks your AWS (and Azure) sign-in and starts the browser sign-in if it has
-expired, runs `make preflight`, applies `40-cluster` without asking for approval, then runs `make gitops-up` and
-`make gitops-status`. Only the cluster layer is auto-approved. Use the steps below for other environments, or to run
+expired, runs `make preflight`, applies `40-cluster` without asking for approval, then runs `make gitops-up`,
+`make cluster-login` (a fresh kubeconfig for the new cluster) and `make gitops-status`. Only the cluster layer is auto-approved. Use the steps below for other environments, or to run
 one step on its own after a failure. Without a browser (WSL/SSH), run `aws sso login --use-device-code` first.
 
 Run from a bash shell: macOS/Linux terminal, or WSL Ubuntu on Windows ([Workstation setup](../getting-started/workstation-setup.md)).
