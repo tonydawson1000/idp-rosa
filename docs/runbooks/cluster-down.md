@@ -2,6 +2,14 @@
 
 **Stack:** `40-cluster` only. Foundations (account roles, VPC, OIDC, operator roles) are kept.
 
+## One command
+
+`make sandbox-down` does this for the `sandbox` and ends with a summary of each step and `RESULT: SUCCESS` or
+`FAILED`. It checks your AWS sign-in (starting the browser sign-in if it has expired), destroys `40-cluster` without
+asking for approval, then runs `make cost-check`. What is lost: the cluster and everything only on it. Foundation
+stacks, and what Crossplane created in the clouds, stay
+([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)).
+
 ## Steps
 
 1. Load your environment and check both logins are current
