@@ -474,13 +474,14 @@ render_phase4() {
       *) [[ "$count" == 1 ]] ;;
     esac || die "crossplane-azure/ must contain each Azure placeholder once per provider configuration (found $count)"
   done
-  objs="$(oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -r '
-    [(if .kind == "List" then .items[] else . end) | "\(.apiVersion)/\(.kind)/\(.metadata.name)"] | sort | join(",")')"
+  # oc prints one JSON document per object (or a List): -s reads them all, so every object is checked.
+  objs="$(oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -rs '
+    [.[] | (if .kind == "List" then .items[] else . end) | "\(.apiVersion)/\(.kind)/\(.metadata.name)"] | sort | join(",")')"
   [[ "$objs" == "$(printf '%s' "$expected" | tr ',' '\n' | sort | paste -sd, -)" ]] ||
     die "crossplane-azure/ may contain only the Azure ClusterProviderConfigs: $expected"
   # The client ID placeholders must each sit in their own provider configuration.
-  oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -e --arg c "$AZ_CLIENT_PLACEHOLDER" --arg v "$AZ_VM_CLIENT_PLACEHOLDER" '
-    [(if .kind == "List" then .items[] else . end)]
+  oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -es --arg c "$AZ_CLIENT_PLACEHOLDER" --arg v "$AZ_VM_CLIENT_PLACEHOLDER" '
+    [.[] | (if .kind == "List" then .items[] else . end)]
     | all(if .metadata.name == "default" then .spec.clientID == $c else .spec.clientID == $v end)' >/dev/null ||
     die "crossplane-azure/: ClusterProviderConfig default must use \${AZURE_CLIENT_ID} and the VM one \${AZURE_VM_CLIENT_ID}"
   # Plain string replacement: the IDs never meet a regex. (The subscription ID is on the az command lines above: an
