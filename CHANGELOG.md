@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(docs):** cover fedora wsl, the azure cli, git identity and common setup problems in workstation setup
 - **feat(scripts):** add orphan-cleanup for security groups left by deleted clusters
 - **feat(scripts):** add one-command sandbox up and down with a result summary
 - **chore(config):** pin the gitops bootstrap to the git-managed activation policy
