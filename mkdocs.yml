@@ -25,6 +25,7 @@ nav:
       - Bootstrap a new account: runbooks/bootstrap-new-account.md
       - Foundation up: runbooks/foundation-up.md
       - Azure identity up: runbooks/azure-identity-up.md
+      - AWS VM golden path up: runbooks/aws-vm-up.md
       - Cluster up (start of day): runbooks/cluster-up.md
       - Cluster down (end of day): runbooks/cluster-down.md
       - GitOps up: runbooks/gitops-up.md
@@ -60,10 +61,12 @@ nav:
       - "0023 Argo CD rights guardrail and role ARN": adr/0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md
       - "0024 Account guardrails and bucket cost": adr/0024-account-guardrails-and-bucket-cost-visibility.md
       - "0025 Azure through Crossplane": adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md
+      - "0026 AWS VM golden path": adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md
       - 20-network: reference/20-network.md
       - 30-cluster-iam: reference/30-cluster-iam.md
       - 35-azure-identity: reference/35-azure-identity.md
+      - 36-aws-vm: reference/36-aws-vm.md
       - 40-cluster: reference/40-cluster.md

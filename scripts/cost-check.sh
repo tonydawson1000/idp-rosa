@@ -35,9 +35,56 @@ echo "== Running EC2 instances tagged project=$PROJECT"
   --query 'Reservations[].Instances[].{Id:InstanceId,Type:InstanceType,AZ:Placement.AvailabilityZone,Name:Tags[?Key==`Name`]|[0].Value}'
 
 echo
-echo "== Running EC2 instances NOT tagged project=$PROJECT (pre-existing cluster or orphans)"
+# Golden-path VMs (ADR-0026) carry a ttl date (YYYY-MM-DD): one past it should have been deleted by pull request.
+# They are not part of the cluster: make cluster-down and sandbox-down leave them running.
+echo "== Golden-path VMs (idp:managed-by=crossplane) and their ttl"
+today="$(date -u +%Y-%m-%d)"
+if vms="$("${AWS[@]}" ec2 describe-instances \
+  --filters "Name=tag:idp:managed-by,Values=crossplane" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+  --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,Tags[?Key==`ttl`]|[0].Value || `none`,Tags[?Key==`idp:request`]|[0].Value || `none`]' \
+  --output text 2>&1)"; then
+  total=0 overdue=0
+  while IFS=$'\t' read -r id type state ttl req; do
+    [[ -n "$id" ]] || continue
+    total=$((total + 1))
+    status="ok"
+    [[ "$ttl" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || status="NO TTL"
+    if [[ "$status" == ok && "$ttl" < "$today" ]]; then
+      status="OVERDUE: delete its request in idp-gitops"
+      overdue=$((overdue + 1))
+    fi
+    printf '  %-21s %-11s %-8s ttl %-10s %-28s %s\n' "$id" "$type" "$state" "$ttl" "$req" "$status"
+  done <<<"$vms"
+  echo "  $total VM(s), $overdue overdue"
+else
+  echo "  WARNING: couldn't list instances: ${vms##*: }"
+fi
+
+echo
+echo "== Golden-path admin secrets (idp:managed-by=crossplane), including any pending deletion"
+# A secret pending deletion keeps its name reserved: a new request with the same name fails until it is gone.
+if secrets="$("${AWS[@]}" secretsmanager list-secrets --include-planned-deletion \
+  --filters Key=tag-key,Values=idp:managed-by Key=tag-value,Values=crossplane \
+  --query 'SecretList[].[Name, DeletedDate || `-`]' --output text 2>&1)"; then
+  while IFS=$'\t' read -r name deleted; do
+    [[ -n "$name" ]] || continue
+    state="active"
+    [[ "$deleted" == "-" ]] || state="PENDING DELETION"
+    printf '  %-60s %s\n' "$name" "$state"
+  done <<<"$secrets"
+else
+  echo "  WARNING: couldn't list secrets: ${secrets##*: }"
+fi
+
+echo
+echo "== Detached network interfaces (free, but they block VPC and security group deletion)"
+"${AWS[@]}" ec2 describe-network-interfaces --filters "Name=status,Values=available" \
+  --query 'NetworkInterfaces[].{Id:NetworkInterfaceId,Vpc:VpcId,Description:Description}'
+
+echo
+echo "== EC2 instances NOT tagged project=$PROJECT, running or stopped (pre-existing cluster or orphans)"
 "${AWS[@]}" ec2 describe-instances \
-  --filters "Name=instance-state-name,Values=running,pending" \
+  --filters "Name=instance-state-name,Values=running,pending,stopping,stopped" \
   --query "Reservations[].Instances[?!(Tags[?Key=='project' && Value=='$PROJECT'])][].{Id:InstanceId,Type:InstanceType,Name:Tags[?Key=='Name']|[0].Value}"
 
 echo

@@ -15,6 +15,10 @@ the outputs of the layers beneath it with `terraform_remote_state`.
  daily (up/down)      40-cluster            ROSA HCP cluster, default machine pool,   idp-rosa/<env>/40-cluster/...
                                             htpasswd cluster-admin, admin secret
                           │ reads ▼
+ persistent/aws-vm    36-aws-vm             IAM roles for Crossplane's EC2 and        idp-rosa/<env>/36-aws-vm/...
+                                            Secrets Manager providers, VM instance
+                                            role + profile (ADR-0026)
+                          │ reads 20, 30 ▼
  persistent/azure     35-azure-identity     Azure managed identity + federated         idp-rosa/<env>/35-azure-identity/...
                                             credential, resource-group role, Azure
                                             Policy guardrail (ADR-0025)

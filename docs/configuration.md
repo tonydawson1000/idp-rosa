@@ -107,6 +107,24 @@ Read by stack 35 and by `make gitops-up`. Subscription and tenant IDs are never 
 | `provider.namespace` | 35, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
 | `provider.service_account` | 35, gitops-up | The Azure provider's fixed service account; the federated credential trusts exactly this one. Must match its `DeploymentRuntimeConfig` in `idp-gitops` |
 
+## `config/<env>/aws-vm.yaml`
+
+The AWS virtual machine golden path ([ADR-0026](adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md)).
+Read by stack 36 and by `make gitops-up`. The API and its template are in the `idp-gitops` repository; IAM refuses
+any size, image or disk the file doesn't allow.
+
+| Key | Used by | Meaning |
+|---|---|---|
+| `roles.ec2_provider` | 36, gitops-up | IAM role the EC2 provider assumes |
+| `roles.secrets_provider` | 36, gitops-up | IAM role the Secrets Manager provider assumes |
+| `roles.vm_instance` | 36, gitops-up | IAM role and instance profile every VM runs as (Session Manager, write its admin secret) |
+| `provider.namespace` | 36, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
+| `provider.ec2_service_account`, `provider.secrets_service_account` | 36, gitops-up | The providers' fixed service accounts, each trusted exactly by its role. Must match their `DeploymentRuntimeConfig`s in `idp-gitops` |
+| `sizes` | 36, gitops-up | Named size → instance type. IAM allows only these types |
+| `disk_gb.min`, `disk_gb.max` | 36, gitops-up | Root disk limits in GiB; IAM refuses a larger volume |
+| `images` | 36, gitops-up | Image key → AMI ID in the account region. IAM allows only these AMIs |
+| `secret_prefix` | 36, gitops-up | Admin secrets are `<secret_prefix>/<namespace>/<name>/admin`; must be `idp/<env>/vm` |
+
 ## Secrets and credentials (environment only)
 
 | Variable | Purpose |

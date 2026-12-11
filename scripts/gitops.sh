@@ -6,7 +6,8 @@
 #   up      Idempotent. Applies the bootstrap from idp-gitops at the pinned commit: phase 1 installs the operator,
 #           approving only the pinned version; phase 2 applies Argo CD settings, the controller's rights and the
 #           admission policy that guards them, the projects and the root application; phase 3 (when Crossplane is in
-#           git) applies Crossplane's runtime configuration with the AWS role filled in (ADR-0023), then waits until
+#           git) applies Crossplane's runtime configuration with the AWS roles filled in (ADR-0023, ADR-0026); phase 5
+#           (when the AWS VM golden path is in git) applies its EnvironmentConfig; phase 4 the Azure sign-in. Then waits until
 #           the root application is Synced and Healthy and checks the controller's rights.
 #   down    Removes the Application tree, Argo CD and the operator, and leaves everything Argo CD deployed
 #           running (ADR-0019, ADR-0020). Fail-closed: lists what it will do, acts only with CONFIRM_GITOPS_DOWN=yes,
@@ -25,6 +26,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CFG="$ROOT/config/$ENV/gitops.yaml"
 XP_CFG="$ROOT/config/$ENV/crossplane.yaml"
 AZ_CFG="$ROOT/config/$ENV/azure.yaml"
+VM_CFG="$ROOT/config/$ENV/aws-vm.yaml"
+ACCOUNT_CFG="$ROOT/config/account.yaml"
 
 # Fixed by the OpenShift GitOps operator, not configuration.
 OP_NS=openshift-gitops-operator
@@ -40,6 +43,10 @@ PHASE4_KINDS="ClusterProviderConfig"
 CONTROLLER_SA="system:serviceaccount:$ARGO_NS:${ARGO_INSTANCE}-argocd-application-controller"
 # The placeholder in the S3 provider's runtime configuration (idp-gitops bootstrap/<cluster>/crossplane/).
 ROLE_ARN_PLACEHOLDER='${PROVIDER_ROLE_ARN}'
+# The AWS VM golden path's providers (ADR-0026): present in crossplane/ once the VM path is in git.
+EC2_ROLE_PLACEHOLDER='${EC2_PROVIDER_ROLE_ARN}'
+SECRETS_ROLE_PLACEHOLDER='${SECRETS_PROVIDER_ROLE_ARN}'
+VM_ENV_CONFIG=idp-aws-vm
 # The placeholders in the Azure provider's sign-in (idp-gitops bootstrap/<cluster>/crossplane-azure/, ADR-0025).
 AZ_SUB_PLACEHOLDER='${AZURE_SUBSCRIPTION_ID}'
 AZ_TENANT_PLACEHOLDER='${AZURE_TENANT_ID}'
@@ -53,6 +60,13 @@ cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$CFG"; }
 xp_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$XP_CFG"; }
 # First value of a key in config/<env>/azure.yaml (keys are unique there; values have no spaces).
 az_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$AZ_CFG"; }
+# First value of a key in config/<env>/aws-vm.yaml (keys are unique there), and the "key value" pairs of one of its
+# top-level maps (sizes, images, disk_gb).
+vm_cfg() { awk -v k="$1:" '$1 == k { gsub(/"/, "", $2); print $2; exit }' "$VM_CFG"; }
+vm_map() {
+  awk -v s="$1:" '$0 == s { on = 1; next } on && /^[^ #]/ { exit } on && $1 ~ /:$/ { k = $1; sub(/:$/, "", k); print k, $2 }' "$VM_CFG"
+}
+vm_path_in_git() { grep -rqF "$EC2_ROLE_PLACEHOLDER" "$BOOT/crossplane" 2>/dev/null; }
 
 [[ -f "$CFG" ]] || die "no GitOps config for env '$ENV' (expected config/$ENV/gitops.yaml)"
 
@@ -221,40 +235,62 @@ check_default_project_empty() {
   [[ "$spec" == "[0,0,0]" ]] || die "the 'default' project isn't empty (sourceRepos, destinations, cluster kinds = $spec)"
 }
 
-# Render phase 3 with the S3 provider's role ARN filled in (ADR-0023). The ARN is built from the logged-in account
-# and config/<env>/crossplane.yaml, checked against IAM read-only, and never printed.
+# role_arn <role> <namespace> <service account>: the role's ARN, after checking read-only that it exists and trusts
+# exactly that service account. Never printed.
+role_arn() {
+  local role="$1" ns="$2" sa="$3" trust
+  [[ "$role" =~ ^idp-[a-z0-9-]{1,50}$ ]] || die "invalid IAM role name '$role' in config/$ENV/"
+  [[ "$ns" =~ ^[a-z0-9-]{1,63}$ && "$sa" =~ ^[a-z0-9-]{1,63}$ ]] || die "invalid provider namespace or service account in config/$ENV/"
+  trust="$(aws iam get-role --role-name "$role" --query Role.AssumeRolePolicyDocument --output json 2>/dev/null)" ||
+    die "IAM role $role not found: apply its stack first (docs/runbooks/foundation-up.md, docs/runbooks/aws-vm-up.md)"
+  # Exactly one Allow statement, and its only subject condition is an exact match on this service account.
+  printf '%s' "$trust" | jq -e --arg sub "system:serviceaccount:$ns:$sa" '
+    [.Statement[] | select(.Effect == "Allow")] as $allow
+    | ($allow | length) == 1
+    and $allow[0].Action == "sts:AssumeRoleWithWebIdentity"
+    and ([$allow[0].Condition.StringEquals // {} | to_entries[] | select(.key | endswith(":sub")) | .value] == [$sub])
+    and ([$allow[0].Condition // {} | to_entries[] | select(.key != "StringEquals") | .value | keys[]
+          | select(endswith(":sub"))] | length) == 0' \
+    >/dev/null || die "IAM role $role doesn't trust exactly system:serviceaccount:$ns:$sa"
+  echo "arn:aws:iam::${AWS_ACCOUNT}:role/${role}"
+}
+
+# Render phase 3 with the AWS providers' role ARNs filled in (ADR-0023, ADR-0026): the S3 provider always, the EC2 and
+# Secrets Manager providers once the VM golden path is in git. ARNs are built from the logged-in account and config,
+# checked against IAM read-only, and never printed.
 render_phase3() {
-  local dir="$1" out role ns sa account arn trust count names
+  local dir="$1" out ns sa s3_arn ec2_arn="" secrets_arn="" count names expected p vm=""
   [[ -f "$XP_CFG" ]] || die "Crossplane is in git but config/$ENV/crossplane.yaml doesn't exist"
-  role="$(xp_cfg role_name)"
   ns="$(awk '$1 == "namespace:" { print $2; exit }' "$XP_CFG")"
   sa="$(awk '$1 == "service_account:" { print $2; exit }' "$XP_CFG")"
-  [[ "$role" =~ ^idp-[a-z0-9-]{1,50}$ ]] || die "config/$ENV/crossplane.yaml: invalid role_name"
-  [[ "$ns" =~ ^[a-z0-9-]{1,63}$ && "$sa" =~ ^[a-z0-9-]{1,63}$ ]] ||
-    die "config/$ENV/crossplane.yaml: invalid provider.namespace or provider.service_account"
-  account="$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" || die "can't read the AWS account"
-  [[ "$account" =~ ^[0-9]{12}$ ]] || die "unexpected AWS account id format"
-
-  # The role must exist and trust exactly the provider's service account.
-  trust="$(aws iam get-role --role-name "$role" --query Role.AssumeRolePolicyDocument --output json 2>/dev/null)" ||
-    die "IAM role $role not found: apply stack 30-cluster-iam first (docs/runbooks/foundation-up.md)"
-  printf '%s' "$trust" | jq -e --arg sub "system:serviceaccount:$ns:$sa" '
-    [.Statement[] | select(.Effect == "Allow" and .Action == "sts:AssumeRoleWithWebIdentity")
-      | .Condition.StringEquals // {} | to_entries[] | select(.key | endswith(":sub")) | .value] == [$sub]' \
-    >/dev/null || die "IAM role $role doesn't trust exactly system:serviceaccount:$ns:$sa"
-  arn="arn:aws:iam::${account}:role/${role}"
+  AWS_ACCOUNT="$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" || die "can't read the AWS account"
+  [[ "$AWS_ACCOUNT" =~ ^[0-9]{12}$ ]] || die "unexpected AWS account id format"
+  # role_arn's die only leaves its own subshell, and this function runs inside $(...) where set -e is off: stop here.
+  s3_arn="$(role_arn "$(xp_cfg role_name)" "$ns" "$sa")" || exit 1
+  expected="provider-aws-s3/$sa/sts.amazonaws.com"
 
   out="$(render "$dir" "$PHASE3_KINDS")"
-  count="$(grep -cF "$ROLE_ARN_PLACEHOLDER" "$out" || true)"
-  [[ "$count" == 1 ]] || die "crossplane/ must contain the role placeholder exactly once (found $count)"
-  # Exactly one object may carry it: the S3 provider's, with the service account the role trusts.
-  names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg sa "$sa" '
+  if grep -qF -e "$EC2_ROLE_PLACEHOLDER" -e "$SECRETS_ROLE_PLACEHOLDER" "$out"; then
+    vm=yes
+    [[ -f "$VM_CFG" ]] || die "the AWS VM golden path is in git but config/$ENV/aws-vm.yaml doesn't exist"
+    ec2_arn="$(role_arn "$(vm_cfg ec2_provider)" "$(vm_cfg namespace)" "$(vm_cfg ec2_service_account)")" || exit 1
+    secrets_arn="$(role_arn "$(vm_cfg secrets_provider)" "$(vm_cfg namespace)" "$(vm_cfg secrets_service_account)")" || exit 1
+    expected="$expected
+provider-aws-ec2/$(vm_cfg ec2_service_account)/sts.amazonaws.com
+provider-aws-secretsmanager/$(vm_cfg secrets_service_account)/sts.amazonaws.com"
+  fi
+  for p in "$ROLE_ARN_PLACEHOLDER" ${vm:+"$EC2_ROLE_PLACEHOLDER" "$SECRETS_ROLE_PLACEHOLDER"}; do
+    count="$(grep -cF "$p" "$out" || true)"
+    [[ "$count" == 1 ]] || die "crossplane/ must contain each role placeholder exactly once (found $count of one)"
+  done
+  # Exactly these objects may carry a role: each provider's own runtime configuration, with the service account its
+  # role trusts and the STS audience (ROSA's webhook defaults to "openshift", which the roles refuse).
+  names="$(oc create --dry-run=client -o json -f "$out" | jq -r '
     (if .kind == "List" then .items[] else . end)
     | select(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/role-arn"] != null)
-    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name == $sa)/\(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/audience"] // "")"')"
-  # The role trusts only the STS audience; ROSA's webhook defaults to "openshift" (403 on AssumeRoleWithWebIdentity).
-  [[ "$names" == "provider-aws-s3/true/sts.amazonaws.com" ]] ||
-    die "the role annotation must be on DeploymentRuntimeConfig provider-aws-s3 only, with service account $sa and eks.amazonaws.com/audience: sts.amazonaws.com"
+    | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name // "")/\(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/audience"] // "")"' | sort)"
+  [[ "$names" == "$(printf '%s\n' "$expected" | sort)" ]] ||
+    die "role annotations must be exactly on: $(printf '%s ' $expected)(name/service account/audience)"
   # Exactly one runtime configuration may mount an Azure-audience token: the Azure provider's, with the service account
   # the managed identity trusts (ADR-0025). None, when Azure isn't in git yet.
   names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg aud "$AZ_AUDIENCE" '
@@ -266,10 +302,54 @@ render_phase3() {
     [[ -f "$AZ_CFG" && "$names" == "provider-family-azure/$(az_cfg service_account)" ]] ||
       die "only DeploymentRuntimeConfig provider-family-azure may mount an $AZ_AUDIENCE token, with the service account in config/$ENV/azure.yaml"
   fi
-  # Plain string replacement (no sed: the ARN never meets a regex or the command line).
+  for p in "$s3_arn" ${vm:+"$ec2_arn" "$secrets_arn"}; do
+    [[ "$p" =~ ^arn:aws:iam::[0-9]{12}:role/idp-[a-z0-9-]+$ ]] || die "a provider role ARN came back empty or malformed"
+  done
+  # Plain string replacement (no sed: the ARNs never meet a regex or the command line).
   local content
   content="$(cat "$out")"
-  printf '%s\n' "${content/"$ROLE_ARN_PLACEHOLDER"/$arn}" >"$out"
+  content="${content/"$ROLE_ARN_PLACEHOLDER"/$s3_arn}"
+  if [[ -n "$vm" ]]; then
+    content="${content/"$EC2_ROLE_PLACEHOLDER"/$ec2_arn}"
+    content="${content/"$SECRETS_ROLE_PLACEHOLDER"/$secrets_arn}"
+  fi
+  printf '%s\n' "$content" >"$out"
+  echo "$out"
+}
+
+# Phase 5 (ADR-0026): the AWS VM golden path's EnvironmentConfig, generated here from config/<env>/aws-vm.yaml and
+# read-only lookups (the sandbox VPC and its private subnets by tag, the VM instance profile by name), so no
+# account-specific ID is ever in git. The VM template reads it. IDs are never printed.
+render_phase5() {
+  local out region project vpc subnets profile sizes images disk k v
+  region="$(awk '$1 == "region:" { print $2; exit }' "$ACCOUNT_CFG")"
+  project="$(awk '$1 == "project:" { print $2; exit }' "$ACCOUNT_CFG")"
+  [[ "$project" =~ ^[a-z0-9-]+$ ]] || die "config/account.yaml: project must be set"
+  vpc="$(aws ec2 describe-vpcs --region "$region" --filters "Name=tag:project,Values=$project" "Name=tag:env,Values=$ENV" \
+    "Name=tag:stack,Values=20-network" --query 'Vpcs[].VpcId' --output text 2>/dev/null)" || die "can't look up the $ENV VPC"
+  [[ "$vpc" =~ ^vpc-[0-9a-f]{8,17}$ ]] || die "expected exactly one $ENV VPC tagged stack=20-network (apply stack 20 first)"
+  subnets="$(aws ec2 describe-subnets --region "$region" --filters "Name=vpc-id,Values=$vpc" \
+    "Name=tag:kubernetes.io/role/internal-elb,Values=1" --query 'Subnets[].SubnetId' --output json 2>/dev/null)" ||
+    die "can't look up the $ENV private subnets"
+  printf '%s' "$subnets" | jq -e 'length > 0 and all(test("^subnet-[0-9a-f]{8,17}$"))' >/dev/null ||
+    die "no private subnets found in the $ENV VPC"
+  profile="$(vm_cfg vm_instance)"
+  aws iam get-instance-profile --instance-profile-name "$profile" >/dev/null 2>&1 ||
+    die "instance profile $profile not found: apply stack 36-aws-vm first (docs/runbooks/aws-vm-up.md)"
+  sizes="{}" images="{}" disk="{}"
+  while read -r k v; do sizes="$(jq -c --arg k "$k" --arg v "$v" '. + {($k): $v}' <<<"$sizes")"; done < <(vm_map sizes)
+  while read -r k v; do images="$(jq -c --arg k "$k" --arg v "$v" '. + {($k): $v}' <<<"$images")"; done < <(vm_map images)
+  while read -r k v; do disk="$(jq -c --arg k "$k" --argjson v "$v" '. + {($k): $v}' <<<"$disk")"; done < <(vm_map disk_gb)
+  [[ "$sizes" != "{}" && "$images" != "{}" && "$(jq 'has("min") and has("max")' <<<"$disk")" == true ]] ||
+    die "config/$ENV/aws-vm.yaml: sizes, images and disk_gb must be set"
+  out="$CL_TMP/phase5.json"
+  jq -n --arg name "$VM_ENV_CONFIG" --arg env "$ENV" --arg region "$region" --arg vpc "$vpc" --argjson subnets "$subnets" \
+    --arg profile "$profile" --arg prefix "$(vm_cfg secret_prefix)" --argjson sizes "$sizes" --argjson images "$images" \
+    --argjson disk "$disk" '{
+      apiVersion: "apiextensions.crossplane.io/v1beta1", kind: "EnvironmentConfig",
+      metadata: {name: $name, labels: {"idp.internal/golden-path": "aws-vm"}},
+      data: {env: $env, region: $region, vpcId: $vpc, subnetIds: $subnets, instanceProfile: $profile,
+             secretPrefix: $prefix, sizes: $sizes, images: $images, diskGb: $disk}}' >"$out"
   echo "$out"
 }
 
@@ -341,7 +421,7 @@ controller_rights_held() {
 controller_rights_dropped() { [[ -z "$(controller_rights_held)" ]]; }
 
 do_up() {
-  local phase1 phase2 phase3 phase4 bad
+  local phase1 phase2 phase3 phase4 phase5 bad
   cluster_login "$ENV"
   say "Cluster $CL_CLUSTER ($CL_API)"
   fetch_bootstrap
@@ -371,13 +451,23 @@ do_up() {
     say "Phase 3: Crossplane runtime configuration (waiting for Crossplane's kinds, or for the root to sync without it)"
     wait_until 900 "Crossplane's DeploymentRuntimeConfig kind, or $(root_app) Synced at main (${MAIN_HEAD:0:12}) without Crossplane" phase3_decidable
     if drc_crd_established >/dev/null 2>&1; then
-      phase3="$(render_phase3 "$BOOT/crossplane")"
+      phase3="$(render_phase3 "$BOOT/crossplane")" || exit 1
       oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase3" >/dev/null
       rm -f "$phase3"
       echo "   applied: $(oc get deploymentruntimeconfigs.pkg.crossplane.io -o name | tr '\n' ' ')"
     else
       echo "   Crossplane isn't in git for $CL_CLUSTER yet; skipped"
     fi
+  fi
+
+  if vm_path_in_git; then
+    say "Phase 5: AWS VM golden path settings (EnvironmentConfig $VM_ENV_CONFIG)"
+    [[ -f "$VM_CFG" ]] || die "the AWS VM golden path is in git but config/$ENV/aws-vm.yaml doesn't exist"
+    phase5="$(render_phase5)" || exit 1
+    oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase5" >/dev/null 2>&1 ||
+      { rm -f "$phase5"; die "couldn't apply EnvironmentConfig $VM_ENV_CONFIG"; }
+    rm -f "$phase5"
+    echo "   applied: environmentconfig.apiextensions.crossplane.io/$VM_ENV_CONFIG (IDs not shown)"
   fi
 
   if [[ -d "$BOOT/crossplane-azure" ]]; then
