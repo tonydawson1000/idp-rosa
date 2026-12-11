@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(adr):** correct the aws vm first boot for https-only outbound
 - **chore(config):** pin the gitops bootstrap to the named requests controller rights
 - **chore(config):** pin the gitops bootstrap to the aws vm golden path
 - **feat(cluster-iam):** add the aws vm golden path stack, roles and gitops-up settings

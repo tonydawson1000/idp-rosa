@@ -60,6 +60,7 @@ aws iam get-instance-profile --instance-profile-name idp-sandbox-vm --query Inst
 | `Unable to find remote state` for 20-network or 30-cluster-iam | Lower stacks not applied | [Foundation up](foundation-up.md) |
 | `secret_prefix must be idp/<env>/vm` | Config edited | Fix `config/<env>/aws-vm.yaml` |
 | A VM request is `Synced=False` with `UnauthorizedOperation` | The request asks for something IAM doesn't allow (size, image, disk, subnet) | Fix the request, or change `config/<env>/aws-vm.yaml` and apply this stack |
+| The VM runs but its admin secret stays empty | First boot failed. Its log is `/var/log/idp-first-boot.log` on the VM (read it in a Session Manager shell); the console output shows `Failed to run module scripts_user` | Fix the template in `idp-gitops`, then delete and re-add the request: the script runs once per VM |
 
 Destroying the stack (`CONFIRM_FOUNDATION_DESTROY=yes`) removes the roles: Crossplane can no longer create or delete
 VMs, and running VMs lose Session Manager and their secret write. Delete the VM requests first.
