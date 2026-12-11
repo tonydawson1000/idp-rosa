@@ -67,6 +67,10 @@ repos:
         name: validate config/*/azure.yaml
         files: ^config/[^/]+/azure\.yaml$
         args: [--schemafile, config/schema/azure.schema.json]
+      - id: check-jsonschema
+        name: validate config/*/aws-vm.yaml
+        files: ^config/[^/]+/aws-vm\.yaml$
+        args: [--schemafile, config/schema/aws-vm.schema.json]
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.1

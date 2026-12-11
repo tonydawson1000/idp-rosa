@@ -5,7 +5,8 @@
 #
 # Usage: scripts/tf.sh <init|plan|apply|destroy|output> <stack> [env]
 #   AUTO_APPROVE=1                   skip Terraform's interactive approval (automation only)
-#   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy 10-account-roles / 20-network / 30-cluster-iam
+#   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy 10-account-roles / 20-network / 30-cluster-iam and the
+#                                    persistent 35-azure-identity / 36-aws-vm
 set -euo pipefail
 
 ACTION="${1:?usage: tf.sh <init|plan|apply|destroy|output> <stack> [env]}"
@@ -36,7 +37,7 @@ esac
 if [[ "$ACTION" == "destroy" ]]; then
   case "$STACK" in
     00-bootstrap) die "refusing to destroy the state bucket stack (see docs/runbooks/bootstrap-new-account.md)" ;;
-    10-* | 20-* | 30-* | 35-*)
+    10-* | 20-* | 30-* | 35-* | 36-*)
       [[ "${CONFIRM_FOUNDATION_DESTROY:-}" == "yes" ]] ||
         die "$STACK is a persistent foundation layer. Re-run with CONFIRM_FOUNDATION_DESTROY=yes if you really mean it."
       ;;

@@ -15,12 +15,17 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to four p
 3. When Crossplane is in git: waits for Crossplane's kinds, then applies Crossplane's runtime configuration. The S3
    provider's carries the AWS role: the script builds its ARN from the account you're logged in to and
    `config/<env>/crossplane.yaml`, checks that the role exists and trusts exactly the provider's service account,
-   and never prints it.
+   and never prints it. Once the AWS VM golden path is in git
+   ([ADR-0026](../adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md)), the EC2 and Secrets Manager
+   providers get their roles the same way, from `config/<env>/aws-vm.yaml` (stack `36-aws-vm` must be applied).
 4. When the Azure provider is in git ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md)):
    waits for the Azure provider family's kinds, then applies the Azure provider's sign-in. It reads the subscription
    from `ARM_SUBSCRIPTION_ID`, checks its name against `config/<env>/azure.yaml`, looks up the tenant and the managed
    identity's client ID, checks the identity trusts exactly this cluster's issuer and the provider's service account,
    and never prints an ID. Needs an Azure sign-in (`az login`).
+5. With the AWS VM golden path: applies the `idp-aws-vm` EnvironmentConfig. The VPC and private subnets are looked up
+   by tag and the VM instance profile by name; the sizes, images and disk limits come from `config/<env>/aws-vm.yaml`.
+   IDs are never printed.
 
 It then waits until the root application is `Synced` and `Healthy`, and checks that the Argo CD controller holds no
 RBAC escalation, operator, cluster-configuration or user rights.
