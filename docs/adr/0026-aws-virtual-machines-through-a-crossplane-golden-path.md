@@ -54,9 +54,11 @@ What one request becomes:
 | EC2 instance | Private subnet, no public IP, IMDSv2 required (hop limit 1), `standard` CPU credits, encrypted `gp3` root disk deleted with the instance, the shared VM instance profile, tags including `ttl` (on the disk too) |
 | Secrets Manager secret `idp/<env>/vm/<namespace>/<name>/admin` | Created empty. Deleted with no recovery window when the request is deleted |
 
-**First boot** (cloud-init user data from the template): install the Session Manager agent and the AWS CLI (through
-the NAT), create the admin user with a random 24-character password, and write the password to the VM's secret. The
-password is never printed or logged; SSH password login stays off and nothing listens to the network anyway.
+**First boot** (cloud-init user data from the template): start the Session Manager agent (part of the AlmaLinux
+image), install the AWS CLI from AWS over HTTPS (through the NAT), create the admin user with a random 24-character
+password, and write the password to the VM's secret. The password is never printed or logged; SSH password login stays
+off and nothing listens to the network anyway. First boot uses no package manager: outbound is HTTPS only, and the
+image's package mirrors are plain HTTP. The script runs once, so a change to it reaches new VMs only.
 An admin retrieves it with `aws secretsmanager get-secret-value` and proves it with a Session Manager shell and
 `su - <admin user>`.
 
@@ -82,10 +84,11 @@ disagree. IDs are never printed and never in git.
 - Good: about the smallest bill possible: two small Graviton sizes, no new fixed-cost network pieces, the admin secret
   billed pro rata.
 - Bad: the first VM API needs four more packages in the cluster (two providers, two functions).
-- Bad: every VM's first boot downloads the agent and CLI through the NAT (a little data cost, and a dependency on
-  that download).
-- Bad: no OS updates are planned for these short-lived VMs; AlmaLinux updates would work through the NAT but nothing
-  applies them. Nothing limits how much a VM downloads over HTTPS (NAT data is billed per GB).
+- Bad: every VM's first boot downloads the AWS CLI through the NAT (a little data cost, and a dependency on that
+  download).
+- Bad: no OS updates for these short-lived VMs. With outbound HTTPS only, `dnf` can't reach the AlmaLinux mirrors
+  (plain HTTP), so nothing can be installed or updated from them. Opening port 80, or HTTPS-only mirrors, is a
+  follow-up if VMs need packages. Nothing limits how much a VM downloads over HTTPS (NAT data is billed per GB).
 - Bad: VMs are not part of the cluster: `make cluster-down` and `make sandbox-down` leave them running and billing.
   `make cost-check` flags overdue VMs and admin secrets pending deletion; nothing deletes them automatically.
 - **Residual risk:** all VMs share one instance role, so a VM could overwrite (not read) another VM's admin secret.
@@ -114,7 +117,7 @@ disagree. IDs are never printed and never in git.
 ### Session Manager vs SSH
 
 - Session Manager needs no inbound rule, no key pair and no bastion, and logs who connected.
-- It needs its agent on the VM (installed on first boot) and outbound HTTPS.
+- It needs its agent on the VM (in the AlmaLinux image) and outbound HTTPS.
 
 ### VM-written password vs platform-generated password
 
