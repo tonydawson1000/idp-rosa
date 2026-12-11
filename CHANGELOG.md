@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(scripts):** check every azure provider configuration in gitops-up phase 4
 - **chore(config):** pin the gitops bootstrap to the azure vm golden path
 - **feat(cluster-iam):** add the azure vm golden path stack, guardrails and gitops-up settings
 - **docs(adr):** correct the aws vm first boot for https-only outbound
