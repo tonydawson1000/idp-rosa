@@ -11,12 +11,11 @@ its resource-group-only role, and the Azure Policy guardrail
 
 ## Steps
 
-1. Install the Azure CLI if `az version` fails: on macOS `brew install azure-cli`; on Linux and WSL2 follow
-   Microsoft's [install guide for Linux](https://learn.microsoft.com/cli/azure/install-azure-cli-linux).
+1. Install the Azure CLI if `az version` fails: see [Workstation setup](../getting-started/workstation-setup.md#tools).
 2. Sign in, and check the subscription is listed:
 
     ```bash
-    az login
+    az login                        # in WSL: az login --use-device-code
     az account list --query '[].name' -o tsv
     ```
 
