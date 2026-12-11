@@ -6,7 +6,7 @@
 # Usage: scripts/tf.sh <init|plan|apply|destroy|output> <stack> [env]
 #   AUTO_APPROVE=1                   skip Terraform's interactive approval (automation only)
 #   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy 10-account-roles / 20-network / 30-cluster-iam and the
-#                                    persistent 35-azure-identity / 36-aws-vm
+#                                    persistent 35-azure-identity / 36-aws-vm / 37-azure-vm
 set -euo pipefail
 
 ACTION="${1:?usage: tf.sh <init|plan|apply|destroy|output> <stack> [env]}"
@@ -37,7 +37,7 @@ esac
 if [[ "$ACTION" == "destroy" ]]; then
   case "$STACK" in
     00-bootstrap) die "refusing to destroy the state bucket stack (see docs/runbooks/bootstrap-new-account.md)" ;;
-    10-* | 20-* | 30-* | 35-* | 36-*)
+    10-* | 20-* | 30-* | 35-* | 36-* | 37-*)
       [[ "${CONFIRM_FOUNDATION_DESTROY:-}" == "yes" ]] ||
         die "$STACK is a persistent foundation layer. Re-run with CONFIRM_FOUNDATION_DESTROY=yes if you really mean it."
       ;;
@@ -52,7 +52,7 @@ case "$STACK" in
 esac
 
 # Azure stacks (ADR-0025): the subscription comes from the private environment file, the sign-in from the Azure CLI.
-if [[ "$STACK" == 35-* && "$ACTION" =~ ^(plan|apply|destroy)$ ]]; then
+if [[ "$STACK" =~ ^(35|37)- && "$ACTION" =~ ^(plan|apply|destroy)$ ]]; then
   [[ "${ARM_SUBSCRIPTION_ID:-}" =~ ^[0-9a-fA-F-]{36}$ ]] ||
     die "ARM_SUBSCRIPTION_ID must be set for $STACK (kept out of git; see config/<env>/azure.yaml in docs/configuration.md)"
   command -v az >/dev/null && az account show >/dev/null 2>&1 ||

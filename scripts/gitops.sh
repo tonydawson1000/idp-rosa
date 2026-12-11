@@ -7,8 +7,9 @@
 #           approving only the pinned version; phase 2 applies Argo CD settings, the controller's rights and the
 #           admission policy that guards them, the projects and the root application; phase 3 (when Crossplane is in
 #           git) applies Crossplane's runtime configuration with the AWS roles filled in (ADR-0023, ADR-0026); phase 5
-#           (when the AWS VM golden path is in git) applies its EnvironmentConfig; phase 4 the Azure sign-in. Then waits until
-#           the root application is Synced and Healthy and checks the controller's rights.
+#           (when the AWS VM golden path is in git) applies its EnvironmentConfig; phase 4 the Azure sign-in (and, with
+#           the Azure VM golden path, its own "vm" sign-in, ADR-0027); phase 6 the Azure VM EnvironmentConfig. Then
+#           waits until the root application is Synced and Healthy and checks the controller's rights.
 #   down    Removes the Application tree, Argo CD and the operator, and leaves everything Argo CD deployed
 #           running (ADR-0019, ADR-0020). Fail-closed: lists what it will do, acts only with CONFIRM_GITOPS_DOWN=yes,
 #           refuses if any Application still has a finalizer, and never deletes CRDs.
@@ -27,6 +28,7 @@ CFG="$ROOT/config/$ENV/gitops.yaml"
 XP_CFG="$ROOT/config/$ENV/crossplane.yaml"
 AZ_CFG="$ROOT/config/$ENV/azure.yaml"
 VM_CFG="$ROOT/config/$ENV/aws-vm.yaml"
+AZ_VM_CFG="$ROOT/config/$ENV/azure-vm.yaml"
 ACCOUNT_CFG="$ROOT/config/account.yaml"
 
 # Fixed by the OpenShift GitOps operator, not configuration.
@@ -51,6 +53,9 @@ VM_ENV_CONFIG=idp-aws-vm
 AZ_SUB_PLACEHOLDER='${AZURE_SUBSCRIPTION_ID}'
 AZ_TENANT_PLACEHOLDER='${AZURE_TENANT_ID}'
 AZ_CLIENT_PLACEHOLDER='${AZURE_CLIENT_ID}'
+# The Azure VM golden path's sign-in (ADR-0027): a second ClusterProviderConfig with its own identity's client ID.
+AZ_VM_CLIENT_PLACEHOLDER='${AZURE_VM_CLIENT_ID}'
+AZ_VM_ENV_CONFIG=idp-azure-vm
 AZ_AUDIENCE="api://AzureADTokenExchange"
 GUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
@@ -67,6 +72,23 @@ vm_map() {
   awk -v s="$1:" '$0 == s { on = 1; next } on && /^[^ #]/ { exit } on && $1 ~ /:$/ { k = $1; sub(/:$/, "", k); print k, $2 }' "$VM_CFG"
 }
 vm_path_in_git() { grep -rqF "$EC2_ROLE_PLACEHOLDER" "$BOOT/crossplane" 2>/dev/null; }
+az_vm_path_in_git() { grep -rqF "$AZ_VM_CLIENT_PLACEHOLDER" "$BOOT/crossplane-azure" 2>/dev/null; }
+
+# yaml_json <file>: a config file of nested maps (no lists, two-space indent, comments after " #") as JSON, all values
+# strings. Enough for config/<env>/azure-vm.yaml without a YAML tool; BSD and GNU awk.
+yaml_json() {
+  awk '
+    /^[[:space:]]*(#|$)/ { next }
+    {
+      line = $0; sub(/[[:space:]]+#.*$/, "", line)
+      match(line, /^ */); lvl = int(RLENGTH / 2); body = substr(line, RLENGTH + 1)
+      k = body; sub(/:.*$/, "", k)
+      v = substr(body, index(body, ":") + 1); sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
+      gsub(/^"|"$/, "", v)
+      key[lvl] = k; path = key[0]; for (i = 1; i <= lvl; i++) path = path "." key[i]
+      if (v != "") printf "%s\t%s\n", path, v
+    }' "$1" | jq -Rn 'reduce (inputs | split("\t")) as [$p, $v] ({}; setpath($p | split("."); $v))'
+}
 
 [[ -f "$CFG" ]] || die "no GitOps config for env '$ENV' (expected config/$ENV/gitops.yaml)"
 
@@ -259,7 +281,7 @@ role_arn() {
 # Secrets Manager providers once the VM golden path is in git. ARNs are built from the logged-in account and config,
 # checked against IAM read-only, and never printed.
 render_phase3() {
-  local dir="$1" out ns sa s3_arn ec2_arn="" secrets_arn="" count names expected p vm=""
+  local dir="$1" out ns sa s3_arn ec2_arn="" secrets_arn="" count names expected p vm="" allowed
   [[ -f "$XP_CFG" ]] || die "Crossplane is in git but config/$ENV/crossplane.yaml doesn't exist"
   ns="$(awk '$1 == "namespace:" { print $2; exit }' "$XP_CFG")"
   sa="$(awk '$1 == "service_account:" { print $2; exit }' "$XP_CFG")"
@@ -269,7 +291,7 @@ render_phase3() {
   s3_arn="$(role_arn "$(xp_cfg role_name)" "$ns" "$sa")" || exit 1
   expected="provider-aws-s3/$sa/sts.amazonaws.com"
 
-  out="$(render "$dir" "$PHASE3_KINDS")"
+  out="$(render "$dir" "$PHASE3_KINDS")" || exit 1
   if grep -qF -e "$EC2_ROLE_PLACEHOLDER" -e "$SECRETS_ROLE_PLACEHOLDER" "$out"; then
     vm=yes
     [[ -f "$VM_CFG" ]] || die "the AWS VM golden path is in git but config/$ENV/aws-vm.yaml doesn't exist"
@@ -291,16 +313,26 @@ provider-aws-secretsmanager/$(vm_cfg secrets_service_account)/sts.amazonaws.com"
     | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name // "")/\(.spec.serviceAccountTemplate.metadata.annotations["eks.amazonaws.com/audience"] // "")"' | sort)"
   [[ "$names" == "$(printf '%s\n' "$expected" | sort)" ]] ||
     die "role annotations must be exactly on: $(printf '%s ' $expected)(name/service account/audience)"
-  # Exactly one runtime configuration may mount an Azure-audience token: the Azure provider's, with the service account
-  # the managed identity trusts (ADR-0025). None, when Azure isn't in git yet.
+  # Only these runtime configurations may mount an Azure-audience token, each with the service account its managed
+  # identity trusts: the Azure provider family's (ADR-0025) and, with the Azure VM golden path, its four providers'
+  # (ADR-0027). None, when Azure isn't in git yet.
   names="$(oc create --dry-run=client -o json -f "$out" | jq -r --arg aud "$AZ_AUDIENCE" '
     (if .kind == "List" then .items[] else . end)
     | select(any(.spec.deploymentTemplate.spec.template.spec.volumes[]?.projected.sources[]?;
         .serviceAccountToken.audience? == $aud))
     | "\(.metadata.name)/\(.spec.serviceAccountTemplate.metadata.name // "")"')"
   if [[ -n "$names" ]]; then
-    [[ -f "$AZ_CFG" && "$names" == "provider-family-azure/$(az_cfg service_account)" ]] ||
-      die "only DeploymentRuntimeConfig provider-family-azure may mount an $AZ_AUDIENCE token, with the service account in config/$ENV/azure.yaml"
+    [[ -f "$AZ_CFG" ]] || die "an Azure token is mounted but config/$ENV/azure.yaml doesn't exist"
+    allowed="provider-family-azure/$(az_cfg service_account)"
+    if [[ -f "$AZ_VM_CFG" ]]; then
+      allowed="$allowed $(yaml_json "$AZ_VM_CFG" | jq -r '.provider.service_accounts | to_entries[] | "provider-azure-\(.key)/\(.value)"' | tr '\n' ' ')"
+    fi
+    for p in $names; do
+      case " $allowed " in
+        *" $p "*) ;;
+        *) die "DeploymentRuntimeConfig/service account $p may not mount an $AZ_AUDIENCE token (allowed: $allowed)" ;;
+      esac
+    done
   fi
   for p in "$s3_arn" ${vm:+"$ec2_arn" "$secrets_arn"}; do
     [[ "$p" =~ ^arn:aws:iam::[0-9]{12}:role/idp-[a-z0-9-]+$ ]] || die "a provider role ARN came back empty or malformed"
@@ -353,11 +385,41 @@ render_phase5() {
   echo "$out"
 }
 
+# Phase 6 (ADR-0027): the Azure VM golden path's settings, as the EnvironmentConfig its template reads: the tenant, the
+# password reader's object ID (the signed-in Azure user), and the VM resource group, sizes, images, disk, network,
+# shutdown and placeholder key from config/<env>/azure-vm.yaml. Read-only lookups; never prints an ID.
+render_phase6() {
+  local out cfg tenant reader
+  cfg="$(yaml_json "$AZ_VM_CFG")"
+  [[ "$(jq -r '.secret_readers' <<<"$cfg")" == signed-in-user ]] ||
+    die "config/$ENV/azure-vm.yaml: secret_readers must be signed-in-user"
+  tenant="$(az account show --subscription "$ARM_SUBSCRIPTION_ID" --query tenantId -o tsv 2>/dev/null)"
+  # The signed-in user is looked up in the CLI's default tenant: it must be the subscription's.
+  [[ "$(az account show --query tenantId -o tsv 2>/dev/null)" == "$tenant" ]] ||
+    die "the Azure CLI's default subscription is in another tenant: run 'az account set --subscription \"\$ARM_SUBSCRIPTION_ID\"'"
+  reader="$(az ad signed-in-user show --query id -o tsv 2>/dev/null)" ||
+    die "can't look up the signed-in Azure user (the VM password reader): sign in as a user with 'az login'"
+  [[ "$tenant" =~ $GUID_RE && "$reader" =~ $GUID_RE ]] || die "unexpected tenant or user object ID format"
+  jq -e '(.disk_gb.min | tonumber) <= (.disk_gb.max | tonumber) and (.sizes | length) > 0 and (.images | length) > 0' \
+    <<<"$cfg" >/dev/null || die "config/$ENV/azure-vm.yaml: sizes, images and disk_gb (min <= max) must be set"
+  out="$CL_TMP/phase6.json"
+  jq --arg name "$AZ_VM_ENV_CONFIG" --arg env "$ENV" --arg location "$(az_cfg location)" \
+    --arg tenant "$tenant" --arg reader "$reader" '{
+      apiVersion: "apiextensions.crossplane.io/v1beta1", kind: "EnvironmentConfig",
+      metadata: {name: $name, labels: {"idp.internal/golden-path": "azure-vm"}},
+      data: {env: $env, location: $location, resourceGroup: .resource_group, tenantId: $tenant, secretReaderObjectId: $reader,
+             providerConfig: .provider_config, sizes: .sizes, images: .images,
+             diskGb: (.disk_gb | map_values(tonumber)), diskType: .disk_type,
+             addressSpace: .network.address_space, shutdown: .shutdown,
+             adminSshPublicKey: .admin_ssh_public_key}}' <<<"$cfg" >"$out"
+  echo "$out"
+}
+
 # Phase 4 (ADR-0025): the Azure provider's sign-in. Looks up the tenant and the managed identity's client ID read-only,
 # checks the identity trusts exactly this cluster's issuer and the provider's service account, and fills in the
 # placeholders. Never prints an ID.
 render_phase4() {
-  local dir="$1" out sub_name rg ident ns sa sub tenant client issuer fic count content objs p
+  local dir="$1" out sub_name rg ident ns sa sub tenant client issuer fic count content objs p vm="" vm_ident vm_client want expected
   [[ -f "$AZ_CFG" ]] || die "the Azure provider is in git but config/$ENV/azure.yaml doesn't exist"
   sub_name="$(az_cfg subscription_name)" rg="$(az_cfg resource_group)" ident="$(az_cfg name)"
   ns="$(az_cfg namespace)" sa="$(az_cfg service_account)"
@@ -385,20 +447,48 @@ render_phase4() {
     length == 1 and .[0].issuer == $iss and .[0].subject == $sub and .[0].audiences == [$aud]' >/dev/null ||
     die "$ident must have exactly one federated credential, trusting this cluster's issuer, system:serviceaccount:$ns:$sa and $AZ_AUDIENCE (re-apply stack 35-azure-identity)"
 
-  out="$(render "$dir" "$PHASE4_KINDS")"
-  for p in "$AZ_SUB_PLACEHOLDER" "$AZ_TENANT_PLACEHOLDER" "$AZ_CLIENT_PLACEHOLDER"; do
+  out="$(render "$dir" "$PHASE4_KINDS")" || exit 1
+  # With the Azure VM golden path (ADR-0027): a second sign-in, "vm", with the VM providers' own identity, which must
+  # trust exactly this cluster's issuer and each of their service accounts, one federated credential each.
+  if grep -qF "$AZ_VM_CLIENT_PLACEHOLDER" "$out"; then
+    vm=yes
+    [[ -f "$AZ_VM_CFG" ]] || die "the Azure VM golden path is in git but config/$ENV/azure-vm.yaml doesn't exist"
+    vm_ident="$(yaml_json "$AZ_VM_CFG" | jq -r '.identity.name')"
+    [[ "$vm_ident" =~ ^idp-[a-z0-9-]{1,60}$ ]] || die "config/$ENV/azure-vm.yaml: invalid identity.name"
+    vm_client="$(az identity show --subscription "$sub" -g "$rg" -n "$vm_ident" --query clientId -o tsv 2>/dev/null)" ||
+      die "managed identity $vm_ident not found: apply stack 37-azure-vm first (docs/runbooks/azure-vm-up.md)"
+    [[ "$vm_client" =~ $GUID_RE ]] || die "unexpected client ID format for $vm_ident"
+    fic="$(az identity federated-credential list --subscription "$sub" -g "$rg" --identity-name "$vm_ident" -o json 2>/dev/null)" ||
+      die "can't list the federated credentials of $vm_ident"
+    want="$(yaml_json "$AZ_VM_CFG" | jq -c '[.provider.namespace as $ns | .provider.service_accounts[] | "system:serviceaccount:\($ns):\(.)"] | sort')"
+    printf '%s' "$fic" | jq -e --arg iss "$issuer" --arg aud "$AZ_AUDIENCE" --argjson want "$want" '
+      ([.[].subject] | sort) == $want and all(.[]; .issuer == $iss and .audiences == [$aud])' >/dev/null ||
+      die "$vm_ident must have exactly one federated credential per VM provider service account in config/$ENV/azure-vm.yaml, for this cluster's issuer and $AZ_AUDIENCE (re-apply stack 37-azure-vm)"
+  fi
+  expected="azure.m.upbound.io/v1beta1/ClusterProviderConfig/default"
+  [[ -z "$vm" ]] || expected="$expected,azure.m.upbound.io/v1beta1/ClusterProviderConfig/$(yaml_json "$AZ_VM_CFG" | jq -r '.provider_config')"
+  for p in "$AZ_SUB_PLACEHOLDER" "$AZ_TENANT_PLACEHOLDER" "$AZ_CLIENT_PLACEHOLDER" ${vm:+"$AZ_VM_CLIENT_PLACEHOLDER"}; do
     count="$(grep -cF "$p" "$out" || true)"
-    [[ "$count" == 1 ]] || die "crossplane-azure/ must contain each Azure placeholder exactly once (found $count)"
+    case "$p" in
+      "$AZ_SUB_PLACEHOLDER" | "$AZ_TENANT_PLACEHOLDER") [[ "$count" == "$([[ -n "$vm" ]] && echo 2 || echo 1)" ]] ;;
+      *) [[ "$count" == 1 ]] ;;
+    esac || die "crossplane-azure/ must contain each Azure placeholder once per provider configuration (found $count)"
   done
   objs="$(oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -r '
-    [(if .kind == "List" then .items[] else . end) | "\(.apiVersion)/\(.kind)/\(.metadata.name)"] | join(",")')"
-  [[ "$objs" == "azure.m.upbound.io/v1beta1/ClusterProviderConfig/default" ]] ||
-    die "crossplane-azure/ may contain only the Azure ClusterProviderConfig 'default'"
+    [(if .kind == "List" then .items[] else . end) | "\(.apiVersion)/\(.kind)/\(.metadata.name)"] | sort | join(",")')"
+  [[ "$objs" == "$(printf '%s' "$expected" | tr ',' '\n' | sort | paste -sd, -)" ]] ||
+    die "crossplane-azure/ may contain only the Azure ClusterProviderConfigs: $expected"
+  # The client ID placeholders must each sit in their own provider configuration.
+  oc create --dry-run=client -o json -f "$out" 2>/dev/null | jq -e --arg c "$AZ_CLIENT_PLACEHOLDER" --arg v "$AZ_VM_CLIENT_PLACEHOLDER" '
+    [(if .kind == "List" then .items[] else . end)]
+    | all(if .metadata.name == "default" then .spec.clientID == $c else .spec.clientID == $v end)' >/dev/null ||
+    die "crossplane-azure/: ClusterProviderConfig default must use \${AZURE_CLIENT_ID} and the VM one \${AZURE_VM_CLIENT_ID}"
   # Plain string replacement: the IDs never meet a regex. (The subscription ID is on the az command lines above: an
   # identifier, not a credential.)
   content="$(cat "$out")"
-  content="${content/"$AZ_SUB_PLACEHOLDER"/$sub}"
-  content="${content/"$AZ_TENANT_PLACEHOLDER"/$tenant}"
+  content="${content//"$AZ_SUB_PLACEHOLDER"/$sub}"
+  content="${content//"$AZ_TENANT_PLACEHOLDER"/$tenant}"
+  [[ -z "$vm" ]] || content="${content/"$AZ_VM_CLIENT_PLACEHOLDER"/$vm_client}"
   printf '%s\n' "${content/"$AZ_CLIENT_PLACEHOLDER"/$client}" >"$out"
   echo "$out"
 }
@@ -421,12 +511,12 @@ controller_rights_held() {
 controller_rights_dropped() { [[ -z "$(controller_rights_held)" ]]; }
 
 do_up() {
-  local phase1 phase2 phase3 phase4 phase5 bad
+  local phase1 phase2 phase3 phase4 phase5 phase6 bad
   cluster_login "$ENV"
   say "Cluster $CL_CLUSTER ($CL_API)"
   fetch_bootstrap
-  phase1="$(render "$BOOT/operator" "$PHASE1_KINDS")"
-  phase2="$(render "$BOOT/argocd" "$PHASE2_KINDS")"
+  phase1="$(render "$BOOT/operator" "$PHASE1_KINDS")" || exit 1
+  phase2="$(render "$BOOT/argocd" "$PHASE2_KINDS")" || exit 1
   check_bootstrap_rbac "$phase2"
 
   say "Phase 1: OpenShift GitOps operator"
@@ -474,7 +564,7 @@ do_up() {
     # Before waiting for the root: the Azure smoke test can't become healthy without the provider's sign-in.
     say "Phase 4: Azure provider sign-in (waiting for the Azure provider family's kinds)"
     wait_until 900 "the Azure ClusterProviderConfig kind (provider-family-azure installed by Argo CD)" azure_cpc_crd_established
-    phase4="$(render_phase4 "$BOOT/crossplane-azure")"
+    phase4="$(render_phase4 "$BOOT/crossplane-azure")" || exit 1
     # Errors could quote field values: show them with any ID masked.
     if ! oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase4" >/dev/null 2>"$CL_TMP/phase4.err"; then
       sed -E 's/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/<id>/g' "$CL_TMP/phase4.err" >&2
@@ -482,7 +572,16 @@ do_up() {
       die "couldn't apply the Azure provider's sign-in"
     fi
     rm -f "$phase4" "$CL_TMP/phase4.err"
-    echo "   applied: clusterproviderconfig.azure.m.upbound.io/default (IDs not shown)"
+    echo "   applied: clusterproviderconfig.azure.m.upbound.io/default$(az_vm_path_in_git && echo " and /$(yaml_json "$AZ_VM_CFG" | jq -r .provider_config)") (IDs not shown)"
+  fi
+
+  if az_vm_path_in_git; then
+    say "Phase 6: Azure VM golden path settings (EnvironmentConfig $AZ_VM_ENV_CONFIG)"
+    phase6="$(render_phase6)" || exit 1
+    oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase6" >/dev/null 2>&1 ||
+      { rm -f "$phase6"; die "couldn't apply EnvironmentConfig $AZ_VM_ENV_CONFIG"; }
+    rm -f "$phase6"
+    echo "   applied: environmentconfig.apiextensions.crossplane.io/$AZ_VM_ENV_CONFIG (IDs not shown)"
   fi
 
   say "Waiting for $(root_app) to be Synced and Healthy"

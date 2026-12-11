@@ -125,6 +125,26 @@ any size, image or disk the file doesn't allow.
 | `images` | 36, gitops-up | Image key → AMI ID in the account region. IAM allows only these AMIs |
 | `secret_prefix` | 36, gitops-up | Admin secrets are `<secret_prefix>/<namespace>/<name>/admin`; must be `idp/<env>/vm` |
 
+## `config/<env>/azure-vm.yaml`
+
+The Azure virtual machine golden path ([ADR-0027](adr/0027-azure-virtual-machines-through-a-crossplane-golden-path.md)).
+Read by stack 37 and by `make gitops-up`. The subscription, region and identity resource group come from
+`config/<env>/azure.yaml`. Azure Policy refuses any size, image or disk the file doesn't allow.
+
+| Key | Used by | Meaning |
+|---|---|---|
+| `identity.name` | 37, gitops-up | Managed identity the VM providers sign in as, in `azure.yaml`'s `identity.resource_group` |
+| `resource_group` | 37, gitops-up | Resource group every golden-path VM's resources live in (named per request). The VM identity's role and the policy are assigned on this group only. Must not start with `group_prefix` |
+| `provider_config` | gitops-up | Crossplane `ClusterProviderConfig` the VM providers use (`vm`; the resource group identity keeps `default`) |
+| `provider.namespace`, `provider.service_accounts` | 37, gitops-up | The four providers' fixed service accounts (compute, network, keyvault, devtestlab), one federated credential each. Must match their `DeploymentRuntimeConfig`s in `idp-gitops` |
+| `sizes` | 37, gitops-up | Named size → Azure VM size. Azure Policy allows only these |
+| `disk_gb.min`, `disk_gb.max`, `disk_type` | 37, gitops-up | OS disk limits in GiB (the image needs at least 30; up to 32 stays in the cheapest disk tier) and disk type. Azure Policy allows only these |
+| `images` | 37, gitops-up | Image key → marketplace image (publisher, offer, SKU, pinned version). Azure Policy allows only these publishers and offers |
+| `network.address_space` | gitops-up | Each VM's own virtual network (no peering, so the same range for every VM) |
+| `shutdown.time`, `shutdown.timezone` | gitops-up | Daily shutdown (deallocate) of every VM, `HHMM` and a Windows time zone name |
+| `admin_ssh_public_key` | gitops-up | Public key Azure requires for the admin user; its private key was discarded when it was made |
+| `secret_readers` | gitops-up | Who may read VM admin passwords: `signed-in-user` (whoever runs `gitops-up`, looked up then, never in git) |
+
 ## Secrets and credentials (environment only)
 
 | Variable | Purpose |
@@ -132,7 +152,7 @@ any size, image or disk the file doesn't allow.
 | `AWS_PROFILE` | AWS credentials for Terraform and the AWS CLI |
 | `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` | Red Hat service account for the RHCS Terraform provider |
 | `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git: treat the repo as readable by anyone. Needed for `10-account-roles` |
-| `ARM_SUBSCRIPTION_ID` | The Azure subscription for stack 35 and `gitops-up` (ADR-0025). Sign in with `az login`; the name of the subscription must match `subscription_name` in `config/<env>/azure.yaml` |
+| `ARM_SUBSCRIPTION_ID` | The Azure subscription for stacks 35 and 37 and `gitops-up` (ADR-0025). Sign in with `az login`; the name of the subscription must match `subscription_name` in `config/<env>/azure.yaml` |
 
 ## Network guards
 

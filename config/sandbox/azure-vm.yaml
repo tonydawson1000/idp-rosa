@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../schema/azure-vm.schema.json
+#
+# The Azure virtual machine golden path for the "sandbox" environment (ADR-0027). Read by stack 37-azure-vm (the VM
+# providers' managed identity, its federated credentials, role and Azure Policy guardrails) and by `make gitops-up`
+# (the "vm" provider configuration and the idp-azure-vm EnvironmentConfig the API's template reads). The subscription,
+# region and identity resource group come from config/<env>/azure.yaml. No IDs here.
+
+# The managed identity the VM providers sign in as. It lives in azure.yaml's identity.resource_group, next to the
+# resource group identity, and never has rights on resource groups themselves (those stay with that identity).
+identity:
+  name: idp-sandbox-crossplane-azure-vm
+
+# The resource group every golden-path VM's resources live in, created by stack 37. The VM identity's role is assigned
+# on this group only. Must not start with azure.yaml's group_prefix (those are the resource group golden path's).
+resource_group: idp-sandbox-platform-vms
+
+# The Crossplane provider configuration the VM providers use (the resource group identity keeps "default").
+provider_config: vm
+
+# The providers' fixed service accounts, one federated credential each. Must match their DeploymentRuntimeConfigs in
+# idp-gitops (bootstrap/<cluster>/crossplane/).
+provider:
+  namespace: crossplane-system
+  service_accounts:
+    compute: crossplane-provider-azure-compute
+    network: crossplane-provider-azure-network
+    keyvault: crossplane-provider-azure-keyvault
+    devtestlab: crossplane-provider-azure-devtestlab
+
+# Named size -> Azure VM size (Arm, burstable). Azure Policy denies any other size in a Crossplane resource group.
+sizes:
+  small: Standard_B2pts_v2  # 2 vCPU, 1 GiB
+  medium: Standard_B2pls_v2 # 2 vCPU, 4 GiB
+
+# OS disk, in GiB (the image needs at least 30) and type. Disks bill by size tier: up to 32 GiB stays in the cheapest
+# tier (E4 for StandardSSD_LRS); more doubles the disk price. Azure Policy enforces both.
+disk_gb:
+  min: 30
+  max: 32
+disk_type: StandardSSD_LRS
+
+# Image key -> marketplace image, pinned to a version. Azure Policy denies any other publisher and offer. AlmaLinux's
+# images need no marketplace plan.
+images:
+  almalinux-10:
+    publisher: almalinux
+    offer: almalinux-arm
+    sku: 10-arm64-gen2
+    version: 10.3.202612070
+
+# Each VM gets its own virtual network (no peering, so the same range for every VM) and one subnet with no default
+# outbound access and a Key Vault service endpoint: the VM can reach its own vault and nothing else.
+network:
+  address_space: 10.90.0.0/24
+
+# Daily shutdown (deallocate) of every VM; it stays off until someone starts it. Windows time zone name.
+shutdown:
+  time: "1900"
+  timezone: GMT Standard Time
+
+# Every VM gets an admin user. Azure requires an SSH key for it: this public key's private key was discarded when it
+# was made, so nobody can use it (and password SSH stays off, and nothing can reach the VM's network anyway).
+admin_ssh_public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7enmLS0pfGcMys7NX2oy0uzMCIec0tWOl/JN1ZBYoA idp-vm-placeholder-no-private-key
+
+# Who may read VM admin passwords from each VM's Key Vault: "signed-in-user" means the Entra user who runs make
+# gitops-up (looked up then, never in git). An Entra group's object ID is the follow-up (ADR-0027).
+secret_readers: signed-in-user

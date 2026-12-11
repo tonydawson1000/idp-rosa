@@ -177,6 +177,36 @@ azure_section() {
     --query "[].[name, location, tags.ttl, tags.\"idp:managed-by\"]" -o tsv 2>/dev/null)
   [[ "$found" == 0 ]] && echo "  (none)"
   echo "  Other groups in the subscription (not ours; report only): $other"
+
+  # Golden-path VMs (ADR-0027), all in stack 37's VM group. A deallocated VM still bills its disk until its request is
+  # deleted; a running one bills compute until the nightly shutdown.
+  local vmcfg vmrg vms
+  vmcfg="$(dirname "$cfg")/azure-vm.yaml"
+  [[ -f "$vmcfg" ]] || return 0
+  vmrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$vmcfg")"
+  echo
+  echo "== Azure golden-path VMs (group $vmrg): size and power state"
+  if ! az group show --subscription "$sub" -n "$vmrg" >/dev/null 2>&1; then
+    echo "  (no group yet: stack 37-azure-vm not applied)"
+  elif vms="$(az vm list -d --subscription "$sub" -g "$vmrg" --query "[].[name, hardwareProfile.vmSize, powerState, tags.ttl]" -o tsv 2>&1)"; then
+    local vm size power n_vm=0 n_run=0
+    while IFS=$'\t' read -r vm size power ttl; do
+      [[ -n "$vm" ]] || continue
+      n_vm=$((n_vm + 1))
+      [[ "$power" == "VM running" ]] && n_run=$((n_run + 1))
+      printf '  %-28s %-20s %-16s ttl %s\n' "$vm" "$size" "$power" "${ttl:--}"
+    done <<<"$vms"
+    echo "  $n_vm VM(s), $n_run running (deallocated VMs still bill their disk until the request is deleted)"
+  else
+    echo "  WARNING: couldn't list VMs"
+  fi
+  echo
+  echo "== Azure unattached managed disks and soft-deleted key vaults (leftovers)"
+  az resource list --subscription "$sub" --resource-type Microsoft.Compute/disks \
+    --query "[?managedBy==null].[name, resourceGroup, sku.name]" -o tsv 2>/dev/null |
+    sed 's/^/  unattached disk: /' || echo "  WARNING: couldn't list disks"
+  az keyvault list-deleted --subscription "$sub" --resource-type vault --query "[].[name, properties.scheduledPurgeDate]" -o tsv 2>/dev/null |
+    sed 's/^/  deleted vault (holds its name until purged): /' || echo "  WARNING: couldn't list deleted vaults"
 }
 for cfg in "$ROOT"/config/*/azure.yaml; do
   [[ -f "$cfg" ]] && azure_section "$cfg"
