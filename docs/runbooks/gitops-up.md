@@ -4,7 +4,7 @@
 example an operator upgrade). Safe to re-run: it changes nothing that is already as it should be.
 **Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform. Needs the cluster from `40-cluster`.
 
-It applies the bootstrap from `idp-gitops` at the pinned commit, in up to four phases:
+It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six phases:
 
 1. Installs the pinned OpenShift GitOps operator.
 2. Configures the default Argo CD instance (OpenShift login only, no local admin), gives its controller only the
@@ -22,10 +22,15 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to four p
    waits for the Azure provider family's kinds, then applies the Azure provider's sign-in. It reads the subscription
    from `ARM_SUBSCRIPTION_ID`, checks its name against `config/<env>/azure.yaml`, looks up the tenant and the managed
    identity's client ID, checks the identity trusts exactly this cluster's issuer and the provider's service account,
-   and never prints an ID. Needs an Azure sign-in (`az login`).
+   and never prints an ID. Needs an Azure sign-in (`az login`). With the Azure VM golden path
+   ([ADR-0027](../adr/0027-azure-virtual-machines-through-a-crossplane-golden-path.md)) it also applies the `vm`
+   sign-in, after checking the VM identity trusts exactly the four VM providers' service accounts.
 5. With the AWS VM golden path: applies the `idp-aws-vm` EnvironmentConfig. The VPC and private subnets are looked up
    by tag and the VM instance profile by name; the sizes, images and disk limits come from `config/<env>/aws-vm.yaml`.
    IDs are never printed.
+6. With the Azure VM golden path: applies the `idp-azure-vm` EnvironmentConfig: the tenant, the signed-in Azure user
+   as the VM password reader, and the sizes, images, disk, network, shutdown and placeholder key from
+   `config/<env>/azure-vm.yaml`. Needs a user sign-in (`az login` as yourself, not a service principal).
 
 It then waits until the root application is `Synced` and `Healthy`, and checks that the Argo CD controller holds no
 RBAC escalation, operator, cluster-configuration or user rights.
@@ -85,6 +90,8 @@ Upgrades go through review and are tested on `sandbox` before any other environm
 | Crossplane resources show `AssumeRoleWithWebIdentity ... StatusCode: 403` | The provider's token audience or subject doesn't match the role's trust | Decode the token's claims in the provider pod (`iss`, `aud`, `sub`; never print the token). `aud` must be `sts.amazonaws.com` (set by `eks.amazonaws.com/audience` in the provider's runtime config; ROSA defaults to `openshift`) |
 | `the Azure provider needs an Azure sign-in` / `ARM_SUBSCRIPTION_ID must be set` | No `az login`, or the subscription isn't in your environment file | `az login`; add `ARM_SUBSCRIPTION_ID` ([Azure identity up](azure-identity-up.md)) |
 | `managed identity ... not found` / `must have exactly one federated credential ...` | Stack `35-azure-identity` not applied, or its trust doesn't match this cluster | Apply or re-apply stack 35 ([Azure identity up](azure-identity-up.md)) |
+| `... must have exactly one federated credential per VM provider service account` | Stack `37-azure-vm` not applied, or `config/<env>/azure-vm.yaml` changed since | Apply stack 37 ([Azure VM golden path up](azure-vm-up.md)) |
+| `can't look up the signed-in Azure user` | Signed in to Azure as a service principal, or no sign-in | `az login` as yourself |
 | The Azure smoke-test group stays `Synced=False` with `AADSTS700211` or `AADSTS70021` | The token's issuer, subject or audience doesn't match the federated credential | Check the provider pod's projected token audience is `api://AzureADTokenExchange` and the service account is `crossplane-provider-azure`; never print the token |
 | `IAM role ... not found` / `doesn't trust exactly ...` | Stack `30-cluster-iam` not applied, or `crossplane.yaml` changed without applying it | `make plan STACK=30-cluster-iam`, review, apply ([foundation up](foundation-up.md)) |
 | Timed out waiting for Crossplane's `DeploymentRuntimeConfig` kind | The `crossplane` application can't install the chart | Open the `crossplane` application in Argo CD; check the `platform-crossplane-install` project allows every kind it reports |

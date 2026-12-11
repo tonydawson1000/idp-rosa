@@ -31,3 +31,4 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0024](0024-account-guardrails-and-bucket-cost-visibility.md) | Keep account guardrails in stack 10, and make Crossplane buckets visible on cost | Accepted |
 | [0025](0025-azure-resource-groups-through-crossplane-with-workload-identity.md) | Reach Azure through Crossplane with workload identity federation, starting with resource groups | Accepted |
 | [0026](0026-aws-virtual-machines-through-a-crossplane-golden-path.md) | Provide AWS virtual machines through a Crossplane golden-path API | Proposed |
+| [0027](0027-azure-virtual-machines-through-a-crossplane-golden-path.md) | Provide Azure virtual machines through a Crossplane golden-path API | Proposed |

@@ -6,7 +6,7 @@ STACK ?=
 
 FOUNDATION_STACKS := 10-account-roles 20-network 30-cluster-iam
 AZURE_STACKS      := 35-azure-identity # ADR-0025: applied on its own, needs az login (not in foundation-up)
-VM_STACKS         := 36-aws-vm # ADR-0026: VM golden path identities, applied on their own (not in foundation-up)
+VM_STACKS         := 36-aws-vm 37-azure-vm # ADR-0026/0027: VM golden path identities, applied on their own (37 needs az login)
 CLUSTER_STACK     := 40-cluster
 ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(AZURE_STACKS) $(VM_STACKS) $(CLUSTER_STACK)
 
