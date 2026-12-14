@@ -5,7 +5,15 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
-- **docs(docs):** make the allowed signers step safe to rerun and strip windows line endings
+- **docs(adr):** propose adopting aws golden-path vms after a rebuild by tag lookup
+- **fix(scripts):** list the azure vm group as ours in the cost check
+- **fix(scripts):** check every azure provider configuration in gitops-up phase 4
+- **chore(config):** pin the gitops bootstrap to the azure vm golden path
+- **feat(cluster-iam):** add the azure vm golden path stack, guardrails and gitops-up settings
+- **docs(adr):** correct the aws vm first boot for https-only outbound
+- **chore(config):** pin the gitops bootstrap to the named requests controller rights
+- **chore(config):** pin the gitops bootstrap to the aws vm golden path
+- **feat(cluster-iam):** add the aws vm golden path stack, roles and gitops-up settings
 - **docs(docs):** cover fedora wsl, the azure cli, git identity and common setup problems in workstation setup
 - **feat(scripts):** add orphan-cleanup for security groups left by deleted clusters
 - **feat(scripts):** add one-command sandbox up and down with a result summary

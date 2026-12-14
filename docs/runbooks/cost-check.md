@@ -4,11 +4,16 @@
 
 - all ROSA clusters, including the pre-existing one
 - running EC2, split into `project=idp-rosa` and everything else
+- golden-path VMs (tagged `idp:managed-by=crossplane`), with `OVERDUE` once their `ttl` date has passed
+- golden-path admin secrets, including any pending deletion (a pending one keeps its name reserved)
+- detached network interfaces (free, but they block security group and VPC deletion)
+  ([ADR-0026](../adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md)): delete their request in `idp-gitops`
 - NAT gateways, Elastic IPs (with what each is attached to), load balancers (with their `project` and cluster
   name), unattached EBS volumes
 - for each environment with `config/<env>/azure.yaml`: the Azure resource groups the platform manages (named
   `<group_prefix>-*` or tagged `idp:managed-by=crossplane`), the platform identity group from
-  `35-azure-identity`, how many resources each holds and whether its `ttl` tag has passed; other groups in the
+  `35-azure-identity`, the golden-path VM group from `37-azure-vm` (when `config/<env>/azure-vm.yaml` exists),
+  how many resources each holds and whether its `ttl` tag has passed; other groups in the
   subscription are only counted ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md))
 
 Run it with the AWS profile set and `rosa` logged in. The script passes the region from `config/account.yaml`.
@@ -21,6 +26,7 @@ without them it says it skipped, and the AWS sections still run. It never prints
 |---|---|---|
 | ROSA clusters | ours plus the pre-existing one | only the pre-existing one |
 | EC2 tagged `project=idp-rosa` | the workers (`<cluster>-workers-*`) | none |
+| Golden-path VMs | one row per requested VM, `ok` until its `ttl` | unchanged: VMs aren't part of the cluster and keep running (and billing) until their request is deleted |
 | EC2 not tagged | the pre-existing cluster's workers | unchanged |
 | NAT gateways | one `idp-rosa` per environment VPC | unchanged (persistent `20-network`) |
 | Elastic IPs | our NAT EIP, plus the ingress load balancer's IP (`Used by: ELB net/...`) | the load balancer's IP is gone |

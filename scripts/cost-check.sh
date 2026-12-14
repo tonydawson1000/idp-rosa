@@ -35,9 +35,56 @@ echo "== Running EC2 instances tagged project=$PROJECT"
   --query 'Reservations[].Instances[].{Id:InstanceId,Type:InstanceType,AZ:Placement.AvailabilityZone,Name:Tags[?Key==`Name`]|[0].Value}'
 
 echo
-echo "== Running EC2 instances NOT tagged project=$PROJECT (pre-existing cluster or orphans)"
+# Golden-path VMs (ADR-0026) carry a ttl date (YYYY-MM-DD): one past it should have been deleted by pull request.
+# They are not part of the cluster: make cluster-down and sandbox-down leave them running.
+echo "== Golden-path VMs (idp:managed-by=crossplane) and their ttl"
+today="$(date -u +%Y-%m-%d)"
+if vms="$("${AWS[@]}" ec2 describe-instances \
+  --filters "Name=tag:idp:managed-by,Values=crossplane" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+  --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,Tags[?Key==`ttl`]|[0].Value || `none`,Tags[?Key==`idp:request`]|[0].Value || `none`]' \
+  --output text 2>&1)"; then
+  total=0 overdue=0
+  while IFS=$'\t' read -r id type state ttl req; do
+    [[ -n "$id" ]] || continue
+    total=$((total + 1))
+    status="ok"
+    [[ "$ttl" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || status="NO TTL"
+    if [[ "$status" == ok && "$ttl" < "$today" ]]; then
+      status="OVERDUE: delete its request in idp-gitops"
+      overdue=$((overdue + 1))
+    fi
+    printf '  %-21s %-11s %-8s ttl %-10s %-28s %s\n' "$id" "$type" "$state" "$ttl" "$req" "$status"
+  done <<<"$vms"
+  echo "  $total VM(s), $overdue overdue"
+else
+  echo "  WARNING: couldn't list instances: ${vms##*: }"
+fi
+
+echo
+echo "== Golden-path admin secrets (idp:managed-by=crossplane), including any pending deletion"
+# A secret pending deletion keeps its name reserved: a new request with the same name fails until it is gone.
+if secrets="$("${AWS[@]}" secretsmanager list-secrets --include-planned-deletion \
+  --filters Key=tag-key,Values=idp:managed-by Key=tag-value,Values=crossplane \
+  --query 'SecretList[].[Name, DeletedDate || `-`]' --output text 2>&1)"; then
+  while IFS=$'\t' read -r name deleted; do
+    [[ -n "$name" ]] || continue
+    state="active"
+    [[ "$deleted" == "-" ]] || state="PENDING DELETION"
+    printf '  %-60s %s\n' "$name" "$state"
+  done <<<"$secrets"
+else
+  echo "  WARNING: couldn't list secrets: ${secrets##*: }"
+fi
+
+echo
+echo "== Detached network interfaces (free, but they block VPC and security group deletion)"
+"${AWS[@]}" ec2 describe-network-interfaces --filters "Name=status,Values=available" \
+  --query 'NetworkInterfaces[].{Id:NetworkInterfaceId,Vpc:VpcId,Description:Description}'
+
+echo
+echo "== EC2 instances NOT tagged project=$PROJECT, running or stopped (pre-existing cluster or orphans)"
 "${AWS[@]}" ec2 describe-instances \
-  --filters "Name=instance-state-name,Values=running,pending" \
+  --filters "Name=instance-state-name,Values=running,pending,stopping,stopped" \
   --query "Reservations[].Instances[?!(Tags[?Key=='project' && Value=='$PROJECT'])][].{Id:InstanceId,Type:InstanceType,Name:Tags[?Key=='Name']|[0].Value}"
 
 echo
@@ -94,11 +141,13 @@ done < <(leftover_sg_rows)
 # Azure (ADR-0025): the resource groups Crossplane manages, and anything inside them. Read-only; never prints an ID.
 # One section per environment that has config/<env>/azure.yaml.
 azure_section() {
-  local cfg="$1" env sub_name prefix idrg sub today
+  local cfg="$1" env sub_name prefix idrg vmcfg vmrg="" sub today
   env="$(basename "$(dirname "$cfg")")"
   sub_name="$(awk '$1 == "subscription_name:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
   prefix="$(awk '$1 == "group_prefix:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
   idrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"  # stack 35's identity group
+  vmcfg="$(dirname "$cfg")/azure-vm.yaml"  # stack 37's golden-path VM group, when the environment has one
+  [[ -f "$vmcfg" ]] && vmrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$vmcfg")"
   echo
   echo "== Azure resource groups for $env (subscription $sub_name, groups $prefix-*)"
   sub="${ARM_SUBSCRIPTION_ID:-}"
@@ -113,7 +162,7 @@ azure_section() {
   local found=0 other=0 name loc ttl managed n status
   while IFS=$'\t' read -r name loc ttl managed; do
     [[ -z "$name" ]] && continue
-    if [[ "$name" != "$prefix-"* && "$managed" != "crossplane" && "$name" != "$idrg" ]]; then
+    if [[ "$name" != "$prefix-"* && "$managed" != "crossplane" && "$name" != "$idrg" && "$name" != "$vmrg" ]]; then
       other=$((other + 1))
       continue
     fi
@@ -125,11 +174,40 @@ azure_section() {
     [[ "$ttl" != "-" && ! "$ttl" > "$today" ]] && status="TTL PASSED: delete it through git (remove the request); $status"
     [[ "$name" != "$prefix-"* ]] && status="NOT NAMED $prefix-*: investigate (the Azure policy should deny this)"
     [[ "$name" == "$idrg" ]] && status="platform identity (stack 35-azure-identity; managed identities are free)"
+    [[ -n "$vmrg" && "$name" == "$vmrg" ]] && status="golden-path VMs (stack 37-azure-vm; see the VM section below)"
     printf '  %-44s %-10s %-11s %-9s %s\n' "$name" "$loc" "$ttl" "$n" "$status"
   done < <(az group list --subscription "$sub" \
     --query "[].[name, location, tags.ttl, tags.\"idp:managed-by\"]" -o tsv 2>/dev/null)
   [[ "$found" == 0 ]] && echo "  (none)"
   echo "  Other groups in the subscription (not ours; report only): $other"
+
+  # Golden-path VMs (ADR-0027), all in stack 37's VM group. A deallocated VM still bills its disk until its request is
+  # deleted; a running one bills compute until the nightly shutdown.
+  local vms
+  [[ -n "$vmrg" ]] || return 0
+  echo
+  echo "== Azure golden-path VMs (group $vmrg): size and power state"
+  if ! az group show --subscription "$sub" -n "$vmrg" >/dev/null 2>&1; then
+    echo "  (no group yet: stack 37-azure-vm not applied)"
+  elif vms="$(az vm list -d --subscription "$sub" -g "$vmrg" --query "[].[name, hardwareProfile.vmSize, powerState, tags.ttl]" -o tsv 2>&1)"; then
+    local vm size power n_vm=0 n_run=0
+    while IFS=$'\t' read -r vm size power ttl; do
+      [[ -n "$vm" ]] || continue
+      n_vm=$((n_vm + 1))
+      [[ "$power" == "VM running" ]] && n_run=$((n_run + 1))
+      printf '  %-28s %-20s %-16s ttl %s\n' "$vm" "$size" "$power" "${ttl:--}"
+    done <<<"$vms"
+    echo "  $n_vm VM(s), $n_run running (deallocated VMs still bill their disk until the request is deleted)"
+  else
+    echo "  WARNING: couldn't list VMs"
+  fi
+  echo
+  echo "== Azure unattached managed disks and soft-deleted key vaults (leftovers)"
+  az resource list --subscription "$sub" --resource-type Microsoft.Compute/disks \
+    --query "[?managedBy==null].[name, resourceGroup, sku.name]" -o tsv 2>/dev/null |
+    sed 's/^/  unattached disk: /' || echo "  WARNING: couldn't list disks"
+  az keyvault list-deleted --subscription "$sub" --resource-type vault --query "[].[name, properties.scheduledPurgeDate]" -o tsv 2>/dev/null |
+    sed 's/^/  deleted vault (holds its name until purged): /' || echo "  WARNING: couldn't list deleted vaults"
 }
 for cfg in "$ROOT"/config/*/azure.yaml; do
   [[ -f "$cfg" ]] && azure_section "$cfg"

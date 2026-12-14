@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "idp-rosa/aws-vm.schema.json",
+  "title": "idp-rosa AWS virtual machine golden path (per environment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["roles", "provider", "sizes", "disk_gb", "images", "secret_prefix"],
+  "$defs": {
+    "role": { "type": "string", "pattern": "^idp-[a-z0-9-]{1,50}$" },
+    "k8sName": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" }
+  },
+  "properties": {
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ec2_provider", "secrets_provider", "vm_instance"],
+      "properties": {
+        "ec2_provider": { "$ref": "#/$defs/role", "description": "IAM role the EC2 provider assumes" },
+        "secrets_provider": { "$ref": "#/$defs/role", "description": "IAM role the Secrets Manager provider assumes" },
+        "vm_instance": { "$ref": "#/$defs/role", "description": "IAM role (and instance profile) every VM runs as" }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "ec2_service_account", "secrets_service_account"],
+      "properties": {
+        "namespace": { "$ref": "#/$defs/k8sName", "description": "Namespace Crossplane runs in" },
+        "ec2_service_account": { "$ref": "#/$defs/k8sName", "description": "Fixed service account of the EC2 provider" },
+        "secrets_service_account": { "$ref": "#/$defs/k8sName", "description": "Fixed service account of the Secrets Manager provider" }
+      }
+    },
+    "sizes": {
+      "description": "Named size -> EC2 instance type",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z]{1,16}$" },
+      "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9]*\\.[a-z0-9]+$" }
+    },
+    "disk_gb": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "integer", "minimum": 8, "maximum": 1024 },
+        "max": { "type": "integer", "minimum": 8, "maximum": 1024 }
+      }
+    },
+    "images": {
+      "description": "Image key -> AMI ID in the account region",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+      "additionalProperties": { "type": "string", "pattern": "^ami-[0-9a-f]{8,17}$" }
+    },
+    "secret_prefix": {
+      "description": "Admin secrets are named <secret_prefix>/<namespace>/<name>/admin",
+      "type": "string",
+      "pattern": "^idp/[a-z0-9-]+/vm$"
+    }
+  }
+}

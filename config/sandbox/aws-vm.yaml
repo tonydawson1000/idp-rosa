@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../schema/aws-vm.schema.json
+#
+# The AWS virtual machine golden path for the "sandbox" environment (ADR-0026). Read by stack 36-aws-vm (the provider
+# roles, their limits and the VM instance role) and by `make gitops-up` (role ARNs and the idp-aws-vm
+# EnvironmentConfig). The API and its template live in the idp-gitops repository; IAM refuses anything not listed here.
+
+# IAM roles the providers assume through the cluster's OIDC provider, and the role every VM runs as.
+roles:
+  ec2_provider: idp-sandbox-crossplane-aws-ec2
+  secrets_provider: idp-sandbox-crossplane-aws-secrets
+  vm_instance: idp-sandbox-vm
+
+# The providers' fixed service accounts, which their roles trust exactly. Must match the providers'
+# DeploymentRuntimeConfigs in idp-gitops (bootstrap/<cluster>/crossplane/).
+provider:
+  namespace: crossplane-system
+  ec2_service_account: crossplane-provider-aws-ec2
+  secrets_service_account: crossplane-provider-aws-secrets
+
+# Named sizes -> instance types (Graviton, arm64). The API offers exactly these names.
+sizes:
+  small: t4g.small   # 2 vCPU, 2 GiB
+  medium: t4g.medium # 2 vCPU, 4 GiB
+
+# Root disk (gp3, encrypted) limits in GiB. The image needs at least its own size (5 GiB for AlmaLinux 10).
+disk_gb:
+  min: 10
+  max: 30
+
+# Image keys -> AMI IDs in the account region (arm64). AlmaLinux OS 10, the AlmaLinux project's official images, no
+# marketplace product code. Bump with a pull request; IAM allows only the AMIs listed here.
+images:
+  almalinux-10: ami-0ce93ceb559cc14e2 # AlmaLinux OS 10.3.20261207.0 aarch64
+
+# Every admin secret is named "<secret_prefix>/<namespace>/<name>/admin".
+secret_prefix: idp/sandbox/vm
