@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(adr):** propose adopting aws golden-path vms after a rebuild by tag lookup
 - **fix(scripts):** list the azure vm group as ours in the cost check
 - **fix(scripts):** check every azure provider configuration in gitops-up phase 4
 - **chore(config):** pin the gitops bootstrap to the azure vm golden path
