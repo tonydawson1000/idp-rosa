@@ -225,7 +225,9 @@ Verify signatures locally:
 
 ```bash
 mkdir -p ~/.config/git
-echo "$(git config user.email) $(cat ~/.ssh/id_ed25519_signing.pub)" >> ~/.config/git/allowed_signers
+# One line: your email, then the public key. Rewritten, not appended, so it's safe to run again; tr removes any
+# Windows line ending (a key copied through Windows tools breaks the file with "invalid key^M").
+printf '%s %s\n' "$(git config user.email)" "$(tr -d '\r' < ~/.ssh/id_ed25519_signing.pub)" > ~/.config/git/allowed_signers
 git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
 git log --show-signature -1     # after your next commit: "Good \"git\" signature"
 ```
@@ -381,5 +383,7 @@ the new secret.
 | A commit fails with `No module named pre_commit` | The hooks point at a pre-commit that was removed or moved (for example dnf → pipx) | `make hooks` again in each repository |
 | `make changelog`: `git-cliff` not found | Not in the distribution's repositories | `pipx install git-cliff==2.14.2` |
 | The git host CLI's browser login fails from WSL | WSL can't hand the login to a browser | Use the device-code or token login in [Git host CLI and signing key](#git-host-cli-and-signing-key) |
+| `git log --show-signature`: `allowed_signers:1: invalid key^M` and `No principal matched` | Windows line ending in `~/.config/git/allowed_signers` (the signature itself is good; only the local check fails) | Rebuild the file with the `printf` line in [signed commits](#all-platforms-signed-commits-ssh); if `grep -c $'\r' ~/.ssh/id_ed25519_signing.pub` is above 0, strip the key file too: `tr -d '\r' < ~/.ssh/id_ed25519_signing.pub > /tmp/k && mv /tmp/k ~/.ssh/id_ed25519_signing.pub` |
+| Argo CD shows the app **OutOfSync** with `Unsupported value: ""` on `managementPolicies` | The `*` in `managementPolicies: ["*"]` was lost when the YAML was copied (some terminals treat `*` as formatting) | Fix the file to `["*"]` in a new pull request; copy YAML from the file in the repository, not from rendered text |
 | The **PR title** and **Changelog** checks fail | The pull request is titled with the branch name | Edit the title to the Conventional Commit form; both checks run again |
 | Checks pass but the pull request can't be merged; commits show as unsigned | Commits made before [signing](#all-platforms-signed-commits-ssh) was set up | Set up signing, then make a new branch from `main`, redo the change (copy the files across), push and open a new pull request; close the old one. Don't rewrite and force-push the old branch |
