@@ -141,11 +141,13 @@ done < <(leftover_sg_rows)
 # Azure (ADR-0025): the resource groups Crossplane manages, and anything inside them. Read-only; never prints an ID.
 # One section per environment that has config/<env>/azure.yaml.
 azure_section() {
-  local cfg="$1" env sub_name prefix idrg sub today
+  local cfg="$1" env sub_name prefix idrg vmcfg vmrg="" sub today
   env="$(basename "$(dirname "$cfg")")"
   sub_name="$(awk '$1 == "subscription_name:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
   prefix="$(awk '$1 == "group_prefix:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
   idrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"  # stack 35's identity group
+  vmcfg="$(dirname "$cfg")/azure-vm.yaml"  # stack 37's golden-path VM group, when the environment has one
+  [[ -f "$vmcfg" ]] && vmrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$vmcfg")"
   echo
   echo "== Azure resource groups for $env (subscription $sub_name, groups $prefix-*)"
   sub="${ARM_SUBSCRIPTION_ID:-}"
@@ -160,7 +162,7 @@ azure_section() {
   local found=0 other=0 name loc ttl managed n status
   while IFS=$'\t' read -r name loc ttl managed; do
     [[ -z "$name" ]] && continue
-    if [[ "$name" != "$prefix-"* && "$managed" != "crossplane" && "$name" != "$idrg" ]]; then
+    if [[ "$name" != "$prefix-"* && "$managed" != "crossplane" && "$name" != "$idrg" && "$name" != "$vmrg" ]]; then
       other=$((other + 1))
       continue
     fi
@@ -172,6 +174,7 @@ azure_section() {
     [[ "$ttl" != "-" && ! "$ttl" > "$today" ]] && status="TTL PASSED: delete it through git (remove the request); $status"
     [[ "$name" != "$prefix-"* ]] && status="NOT NAMED $prefix-*: investigate (the Azure policy should deny this)"
     [[ "$name" == "$idrg" ]] && status="platform identity (stack 35-azure-identity; managed identities are free)"
+    [[ -n "$vmrg" && "$name" == "$vmrg" ]] && status="golden-path VMs (stack 37-azure-vm; see the VM section below)"
     printf '  %-44s %-10s %-11s %-9s %s\n' "$name" "$loc" "$ttl" "$n" "$status"
   done < <(az group list --subscription "$sub" \
     --query "[].[name, location, tags.ttl, tags.\"idp:managed-by\"]" -o tsv 2>/dev/null)
@@ -180,10 +183,8 @@ azure_section() {
 
   # Golden-path VMs (ADR-0027), all in stack 37's VM group. A deallocated VM still bills its disk until its request is
   # deleted; a running one bills compute until the nightly shutdown.
-  local vmcfg vmrg vms
-  vmcfg="$(dirname "$cfg")/azure-vm.yaml"
-  [[ -f "$vmcfg" ]] || return 0
-  vmrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$vmcfg")"
+  local vms
+  [[ -n "$vmrg" ]] || return 0
   echo
   echo "== Azure golden-path VMs (group $vmrg): size and power state"
   if ! az group show --subscription "$sub" -n "$vmrg" >/dev/null 2>&1; then

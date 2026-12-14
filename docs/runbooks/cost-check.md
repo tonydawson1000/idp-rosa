@@ -12,7 +12,8 @@
   name), unattached EBS volumes
 - for each environment with `config/<env>/azure.yaml`: the Azure resource groups the platform manages (named
   `<group_prefix>-*` or tagged `idp:managed-by=crossplane`), the platform identity group from
-  `35-azure-identity`, how many resources each holds and whether its `ttl` tag has passed; other groups in the
+  `35-azure-identity`, the golden-path VM group from `37-azure-vm` (when `config/<env>/azure-vm.yaml` exists),
+  how many resources each holds and whether its `ttl` tag has passed; other groups in the
   subscription are only counted ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md))
 
 Run it with the AWS profile set and `rosa` logged in. The script passes the region from `config/account.yaml`.
