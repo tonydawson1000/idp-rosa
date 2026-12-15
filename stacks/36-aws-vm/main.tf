@@ -212,7 +212,9 @@ data "aws_iam_policy_document" "ec2" {
     }
   }
 
-  # Change, stop, start and terminate only the platform's own instances. A type change must stay an allowed size.
+  # Change, stop, start and terminate only the platform's own instances. A type change must stay an allowed size. The
+  # instance must also run as the VM instance profile (ADR-0028): tags alone could be copied onto a look-alike that a
+  # rebuild then adopts. (ec2:Vpc isn't a condition key on instances, so the VPC can't be checked here.)
   statement {
     sid    = "ManageOwnInstances"
     effect = "Allow"
@@ -236,6 +238,11 @@ data "aws_iam_policy_document" "ec2" {
       test     = "StringEqualsIfExists"
       variable = "ec2:Attribute/InstanceType"
       values   = local.sizes
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "ec2:InstanceProfile"
+      values   = [local.vm_profile]
     }
   }
 

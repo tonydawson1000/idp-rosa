@@ -1,6 +1,6 @@
 # 0028 Adopt AWS golden-path VMs after a rebuild by looking up their IDs by tag at gitops-up
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-14
 - **Deciders:** platform engineering
 
@@ -97,14 +97,22 @@ the template sent a map value after the provider had recorded an ID, it would ov
 sending a value it had set, the annotation would be removed. A render test checks that rule 1 wins over a different
 map value.
 
+A `blocked` request fails only while this cluster manages none of its resources. Otherwise a `gitops-up` run during a
+create, when only some of the resources exist yet, would stop a healthy request.
+
+The map also carries the instance's subnet. The template keeps the subnet an instance already has, then the adopted
+one, and only picks the first private subnet for a new VM. The subnet list's order isn't fixed, and a different
+subnet would replace the instance.
+
 **The trust boundary is write access to the `idp-aws-vm` EnvironmentConfig.** Only cluster admins and `gitops-up` can
 write it. Argo CD's controller can't, and must stay unable to.
 
 ### IAM (stack 36-aws-vm, built with this change)
 
-`ManageOwnInstances` gets an `ec2:InstanceProfile` condition, plus `ec2:Vpc` where the service authorization
-reference supports it on the instance resource. Then even a mis-adopted instance can't be changed or terminated
-unless it has the platform's profile.
+`ManageOwnInstances` gets an `ec2:InstanceProfile` condition. Then even a mis-adopted instance can't be modified,
+stopped or terminated unless it has the platform's profile (its tags can still be changed, apart from the ownership
+tags). `ec2:Vpc` was also considered, but the service authorization reference doesn't offer it on the instance
+resource, so the VPC can't be checked there.
 
 ### Consequences
 

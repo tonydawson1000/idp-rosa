@@ -32,4 +32,4 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0025](0025-azure-resource-groups-through-crossplane-with-workload-identity.md) | Reach Azure through Crossplane with workload identity federation, starting with resource groups | Accepted |
 | [0026](0026-aws-virtual-machines-through-a-crossplane-golden-path.md) | Provide AWS virtual machines through a Crossplane golden-path API | Proposed |
 | [0027](0027-azure-virtual-machines-through-a-crossplane-golden-path.md) | Provide Azure virtual machines through a Crossplane golden-path API | Proposed |
-| [0028](0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md) | Adopt AWS golden-path VMs after a rebuild by looking up their IDs by tag at gitops-up | Proposed |
+| [0028](0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md) | Adopt AWS golden-path VMs after a rebuild by looking up their IDs by tag at gitops-up | Accepted |
