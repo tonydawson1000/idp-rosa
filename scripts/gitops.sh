@@ -349,11 +349,71 @@ provider-aws-secretsmanager/$(vm_cfg secrets_service_account)/sts.amazonaws.com"
   echo "$out"
 }
 
-# Phase 5 (ADR-0026): the AWS VM golden path's EnvironmentConfig, generated here from config/<env>/aws-vm.yaml and
-# read-only lookups (the sandbox VPC and its private subnets by tag, the VM instance profile by name), so no
-# account-specific ID is ever in git. The VM template reads it. IDs are never printed.
+# ADR-0028: the IDs of the AWS VMs this cluster made before a rebuild, so the template adopts them instead of making
+# a second VM. Read-only lookups by the platform's tags, this cluster's idp:cluster tag and exact names, then strict
+# checks, all or nothing per request:
+#   all four found, unique and linked up  ->  "<ns>.<name>": {instance, subnet, securityGroup, egressRule, secret}
+#   nothing found                          ->  no entry (the template creates the VM)
+#   anything partial or duplicated         ->  "<ns>.<name>": {blocked: "<reason>"} (the template fails the request)
+# Prints the map as JSON. Reasons never quote an ID, and nothing here prints one.
+aws_vm_adopt_map() {
+  local region="$1" vpc="$2" subnets="$3" profile_arn="$4" prefix="$5" tagf inst sgs rules secrets
+  [[ "$prefix" =~ ^[a-z0-9/-]+$ ]] || die "config/$ENV/aws-vm.yaml: unexpected secret_prefix"
+  tagf=(Name=tag:idp:managed-by,Values=crossplane "Name=tag:idp:env,Values=$ENV" "Name=tag:idp:cluster,Values=$CL_CLUSTER")
+  inst="$(aws ec2 describe-instances --region "$region" --filters "${tagf[@]}" \
+    Name=instance-state-name,Values=pending,running,stopping,stopped --output json \
+    --query 'Reservations[].Instances[].{id: InstanceId, vpc: VpcId, subnet: SubnetId, profile: IamInstanceProfile.Arn,
+             sgs: SecurityGroups[].GroupId, tags: Tags}' 2>/dev/null)" || die "can't look up this cluster's AWS VMs"
+  sgs="$(aws ec2 describe-security-groups --region "$region" --filters "${tagf[@]}" --output json \
+    --query 'SecurityGroups[].{id: GroupId, name: GroupName, vpc: VpcId, tags: Tags}' 2>/dev/null)" ||
+    die "can't look up this cluster's VM security groups"
+  rules="$(aws ec2 describe-security-group-rules --region "$region" --filters "${tagf[@]}" --output json \
+    --query 'SecurityGroupRules[].{id: SecurityGroupRuleId, group: GroupId, egress: IsEgress, tags: Tags}' 2>/dev/null)" ||
+    die "can't look up this cluster's VM security group rules"
+  # Secrets pending deletion are left out (list-secrets skips them unless asked). Never GetSecretValue.
+  secrets="$(aws secretsmanager list-secrets --region "$region" --filters "Key=name,Values=$prefix/" --output json \
+    --query 'SecretList[].{name: Name, arn: ARN}' 2>/dev/null)" || die "can't look up the VM admin secrets"
+  jq -n --argjson inst "$inst" --argjson sgs "$sgs" --argjson rules "$rules" --argjson secrets "$secrets" \
+    --arg vpc "$vpc" --argjson subnets "$subnets" --arg profile "$profile_arn" --arg prefix "$prefix" '
+    def tagged: map(. + {t: ((.tags // []) | map({(.Key): .Value}) | add // {})});
+    ($inst // [] | tagged) as $I | ($sgs // [] | tagged) as $S | ($rules // [] | tagged) as $R | ($secrets // []) as $X |
+    ([$I[], $S[], $R[]] | map(.t["idp:request"] // empty)) as $tagKeys |
+    ($X | map(.name | capture("^" + $prefix + "/(?<ns>[^/]+)/(?<n>[^/]+)/admin$") | "\(.ns).\(.n)")) as $secKeys |
+    [($tagKeys + $secKeys) | unique[] | . as $k |
+      ($k | split(".")) as $p | ($p[0]) as $ns | ($p[1:] | join(".")) as $n | "idp-vm-\($ns)-\($n)" as $vmName |
+      ($I | map(select(.t["idp:request"] == $k))) as $i |
+      ($S | map(select(.t["idp:request"] == $k))) as $s |
+      ($R | map(select(.t["idp:request"] == $k))) as $r |
+      ($X | map(select(.name == "\($prefix)/\($ns)/\($n)/admin"))) as $x |
+      ([$i, $s, $r, $x] | map(length)) as $c |
+      if $c == [0, 0, 0, 0] then empty
+      elif $c != [1, 1, 1, 1] then {key: $k, value: {blocked:
+        "found \($c[0]) instance(s), \($c[1]) security group(s), \($c[2]) egress rule(s), \($c[3]) secret(s); expected one of each"}}
+      else ($i[0]) as $vi | ($s[0]) as $vs | ($r[0]) as $vr | ($x[0]) as $vx |
+        [ (if ($vi.id | test("^i-[0-9a-f]{8,17}$")) and ($vs.id | test("^sg-[0-9a-f]{8,17}$"))
+              and ($vr.id | test("^sgr-[0-9a-f]{8,17}$")) and ($vx.arn | test("^arn:[a-z-]+:secretsmanager:.*:secret:" + $prefix + "/"))
+           then empty else "an ID has an unexpected format" end),
+          (if $vi.t.Name == $vmName and $vs.name == $vmName then empty
+           else "the instance or security group is not named \($vmName)" end),
+          (if $vi.vpc == $vpc and $vs.vpc == $vpc then empty else "the instance or security group is outside the platform VPC" end),
+          (if ($subnets | index($vi.subnet)) != null then empty else "the instance is not in a platform private subnet" end),
+          (if $vi.profile == $profile then empty else "the instance does not run as the VM instance profile" end),
+          (if ($vi.sgs // [] | index($vs.id)) != null then empty else "the instance is not in the security group" end),
+          (if $vr.group == $vs.id and $vr.egress == true then empty else "the egress rule is not in the security group" end)
+        ] as $bad |
+        if ($bad | length) > 0 then {key: $k, value: {blocked: ($bad | join("; "))}}
+        else {key: $k, value: {instance: $vi.id, subnet: $vi.subnet,
+          securityGroup: $vs.id, egressRule: $vr.id, secret: $vx.arn}} end
+      end
+    ] | from_entries' || die "couldn't build the AWS VM adoption map"
+}
+
+# Phase 5 (ADR-0026, ADR-0028): the AWS VM golden path's EnvironmentConfig, generated here from config/<env>/aws-vm.yaml
+# and read-only lookups (the sandbox VPC and its private subnets by tag, the VM instance profile by name, and the IDs
+# of the VMs this cluster made before a rebuild), so no account-specific ID is ever in git. The VM template reads it.
+# IDs are never printed: the adoption counts and blocked requests go to $CL_TMP/phase5.adopted and phase5.blocked.
 render_phase5() {
-  local out region project vpc subnets profile sizes images disk k v
+  local out region project vpc subnets profile profile_arn adopt sizes images disk k v
   region="$(awk '$1 == "region:" { print $2; exit }' "$ACCOUNT_CFG")"
   project="$(awk '$1 == "project:" { print $2; exit }' "$ACCOUNT_CFG")"
   [[ "$project" =~ ^[a-z0-9-]+$ ]] || die "config/account.yaml: project must be set"
@@ -366,8 +426,15 @@ render_phase5() {
   printf '%s' "$subnets" | jq -e 'length > 0 and all(test("^subnet-[0-9a-f]{8,17}$"))' >/dev/null ||
     die "no private subnets found in the $ENV VPC"
   profile="$(vm_cfg vm_instance)"
-  aws iam get-instance-profile --instance-profile-name "$profile" >/dev/null 2>&1 ||
+  profile_arn="$(aws iam get-instance-profile --instance-profile-name "$profile" --query InstanceProfile.Arn \
+    --output text 2>/dev/null)" && [[ "$profile_arn" == arn:*:instance-profile/"$profile" ]] ||
     die "instance profile $profile not found: apply stack 36-aws-vm first (docs/runbooks/aws-vm-up.md)"
+  # A failed lookup stops gitops-up here: an empty map is never written (fail closed, ADR-0028).
+  adopt="$(aws_vm_adopt_map "$region" "$vpc" "$subnets" "$profile_arn" "$(vm_cfg secret_prefix)")" || exit 1
+  jq -e 'type == "object"' <<<"$adopt" >/dev/null || die "the AWS VM adoption map isn't an object"
+  jq -r 'to_entries[] | select(.value.blocked) | "\(.key | sub("[.]"; "/")): \(.value.blocked)"' <<<"$adopt" \
+    >"$CL_TMP/phase5.blocked"
+  jq -r '[.[] | select(.blocked | not)] | length' <<<"$adopt" >"$CL_TMP/phase5.adopted"
   sizes="{}" images="{}" disk="{}"
   while read -r k v; do sizes="$(jq -c --arg k "$k" --arg v "$v" '. + {($k): $v}' <<<"$sizes")"; done < <(vm_map sizes)
   while read -r k v; do images="$(jq -c --arg k "$k" --arg v "$v" '. + {($k): $v}' <<<"$images")"; done < <(vm_map images)
@@ -377,11 +444,11 @@ render_phase5() {
   out="$CL_TMP/phase5.json"
   jq -n --arg name "$VM_ENV_CONFIG" --arg env "$ENV" --arg region "$region" --arg vpc "$vpc" --argjson subnets "$subnets" \
     --arg profile "$profile" --arg prefix "$(vm_cfg secret_prefix)" --argjson sizes "$sizes" --argjson images "$images" \
-    --argjson disk "$disk" '{
+    --argjson disk "$disk" --arg cluster "$CL_CLUSTER" --argjson adopt "$adopt" '{
       apiVersion: "apiextensions.crossplane.io/v1beta1", kind: "EnvironmentConfig",
       metadata: {name: $name, labels: {"idp.internal/golden-path": "aws-vm"}},
-      data: {env: $env, region: $region, vpcId: $vpc, subnetIds: $subnets, instanceProfile: $profile,
-             secretPrefix: $prefix, sizes: $sizes, images: $images, diskGb: $disk}}' >"$out"
+      data: {env: $env, cluster: $cluster, region: $region, vpcId: $vpc, subnetIds: $subnets, instanceProfile: $profile,
+             secretPrefix: $prefix, sizes: $sizes, images: $images, diskGb: $disk, adopt: $adopt}}' >"$out"
   echo "$out"
 }
 
@@ -563,6 +630,12 @@ do_up() {
       { rm -f "$phase5"; die "couldn't apply EnvironmentConfig $VM_ENV_CONFIG"; }
     rm -f "$phase5"
     echo "   applied: environmentconfig.apiextensions.crossplane.io/$VM_ENV_CONFIG (IDs not shown)"
+    echo "   VMs to adopt after a rebuild (ADR-0028): $(cat "$CL_TMP/phase5.adopted")"
+    if [[ -s "$CL_TMP/phase5.blocked" ]]; then
+      echo "   WARN: blocked requests, nothing is created for them until someone sorts them out (docs/runbooks/aws-vm-up.md):"
+      sed 's/^/     /' "$CL_TMP/phase5.blocked"
+    fi
+    rm -f "$CL_TMP/phase5.blocked" "$CL_TMP/phase5.adopted"
   fi
 
   if [[ -d "$BOOT/crossplane-azure" ]]; then
