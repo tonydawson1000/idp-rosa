@@ -386,8 +386,10 @@ render_phase5() {
 }
 
 # Phase 6 (ADR-0027): the Azure VM golden path's settings, as the EnvironmentConfig its template reads: the tenant, the
-# password reader's object ID (the signed-in Azure user), and the VM resource group, sizes, images, disk, network,
-# shutdown and placeholder key from config/<env>/azure-vm.yaml. Read-only lookups; never prints an ID.
+# subscription (the template builds the full Azure IDs of the parts named after their parent, so a rebuild adopts
+# them; ADR-0019), the password reader's object ID (the signed-in Azure user), and the VM resource group, sizes,
+# images, disk, network, shutdown and placeholder key from config/<env>/azure-vm.yaml. Read-only lookups; never prints
+# an ID.
 render_phase6() {
   local out cfg tenant reader
   cfg="$(yaml_json "$AZ_VM_CFG")"
@@ -399,15 +401,17 @@ render_phase6() {
     die "the Azure CLI's default subscription is in another tenant: run 'az account set --subscription \"\$ARM_SUBSCRIPTION_ID\"'"
   reader="$(az ad signed-in-user show --query id -o tsv 2>/dev/null)" ||
     die "can't look up the signed-in Azure user (the VM password reader): sign in as a user with 'az login'"
-  [[ "$tenant" =~ $GUID_RE && "$reader" =~ $GUID_RE ]] || die "unexpected tenant or user object ID format"
+  [[ "$tenant" =~ $GUID_RE && "$reader" =~ $GUID_RE && "$ARM_SUBSCRIPTION_ID" =~ $GUID_RE ]] ||
+    die "unexpected tenant, subscription or user object ID format"
   jq -e '(.disk_gb.min | tonumber) <= (.disk_gb.max | tonumber) and (.sizes | length) > 0 and (.images | length) > 0' \
     <<<"$cfg" >/dev/null || die "config/$ENV/azure-vm.yaml: sizes, images and disk_gb (min <= max) must be set"
   out="$CL_TMP/phase6.json"
   jq --arg name "$AZ_VM_ENV_CONFIG" --arg env "$ENV" --arg location "$(az_cfg location)" \
-    --arg tenant "$tenant" --arg reader "$reader" '{
+    --arg tenant "$tenant" --arg sub "$ARM_SUBSCRIPTION_ID" --arg reader "$reader" '{
       apiVersion: "apiextensions.crossplane.io/v1beta1", kind: "EnvironmentConfig",
       metadata: {name: $name, labels: {"idp.internal/golden-path": "azure-vm"}},
-      data: {env: $env, location: $location, resourceGroup: .resource_group, tenantId: $tenant, secretReaderObjectId: $reader,
+      data: {env: $env, location: $location, resourceGroup: .resource_group, tenantId: $tenant, subscriptionId: $sub,
+             secretReaderObjectId: $reader,
              providerConfig: .provider_config, sizes: .sizes, images: .images,
              diskGb: (.disk_gb | map_values(tonumber)), diskType: .disk_type,
              addressSpace: .network.address_space, shutdown: .shutdown,

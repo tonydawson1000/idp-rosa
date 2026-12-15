@@ -28,7 +28,8 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six ph
 5. With the AWS VM golden path: applies the `idp-aws-vm` EnvironmentConfig. The VPC and private subnets are looked up
    by tag and the VM instance profile by name; the sizes, images and disk limits come from `config/<env>/aws-vm.yaml`.
    IDs are never printed.
-6. With the Azure VM golden path: applies the `idp-azure-vm` EnvironmentConfig: the tenant, the signed-in Azure user
+6. With the Azure VM golden path: applies the `idp-azure-vm` EnvironmentConfig: the tenant and the subscription (so the
+   template can give every part of a VM its full Azure ID and a rebuild adopts it), the signed-in Azure user
    as the VM password reader, and the sizes, images, disk, network, shutdown and placeholder key from
    `config/<env>/azure-vm.yaml`. Needs a user sign-in (`az login` as yourself, not a service principal).
 
