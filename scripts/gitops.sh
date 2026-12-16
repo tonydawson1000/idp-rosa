@@ -8,7 +8,8 @@
 #           admission policy that guards them, the projects and the root application; phase 3 (when Crossplane is in
 #           git) applies Crossplane's runtime configuration with the AWS roles filled in (ADR-0023, ADR-0026); phase 5
 #           (when the AWS VM golden path is in git) applies its EnvironmentConfig; phase 4 the Azure sign-in (and, with
-#           the Azure VM golden path, its own "vm" sign-in, ADR-0027); phase 6 the Azure VM EnvironmentConfig. Then
+#           the Azure VM golden path, its own "vm" sign-in, ADR-0027); phase 6 the Azure VM EnvironmentConfig; phase 7
+#           (when Crossplane is in git) the platform settings the bucket and resource group APIs read (ADR-0029). Then
 #           waits until the root application is Synced and Healthy and checks the controller's rights.
 #   down    Removes the Application tree, Argo CD and the operator, and leaves everything Argo CD deployed
 #           running (ADR-0019, ADR-0020). Fail-closed: lists what it will do, acts only with CONFIRM_GITOPS_DOWN=yes,
@@ -56,6 +57,8 @@ AZ_CLIENT_PLACEHOLDER='${AZURE_CLIENT_ID}'
 # The Azure VM golden path's sign-in (ADR-0027): a second ClusterProviderConfig with its own identity's client ID.
 AZ_VM_CLIENT_PLACEHOLDER='${AZURE_VM_CLIENT_ID}'
 AZ_VM_ENV_CONFIG=idp-azure-vm
+# The settings every team request API reads (ADR-0029): names, region and cluster.
+PLATFORM_ENV_CONFIG=idp-platform
 AZ_AUDIENCE="api://AzureADTokenExchange"
 GUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
@@ -486,6 +489,33 @@ render_phase6() {
   echo "$out"
 }
 
+# Phase 7 (ADR-0029): the platform settings the bucket and resource group APIs read, as the idp-platform
+# EnvironmentConfig: the environment, cluster and AWS region, the bucket name prefix (config/<env>/crossplane.yaml)
+# and, when Azure is configured, the Azure region and resource group name prefix (config/<env>/azure.yaml). The same
+# prefixes the IAM role (stack 30) and Azure Policy (stack 35) enforce. No IDs, no lookups.
+render_phase7() {
+  local out region bucket_prefix azure="null" location group_prefix
+  region="$(awk '$1 == "region:" { print $2; exit }' "$ACCOUNT_CFG")"
+  [[ "$region" =~ ^[a-z]{2}-[a-z]+-[0-9]$ ]] || die "config/account.yaml: region must be set"
+  bucket_prefix="$(xp_cfg bucket_prefix)"
+  [[ "$bucket_prefix" =~ ^mlz-idp-[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+    die "config/$ENV/crossplane.yaml: bucket_prefix must start with mlz-idp-"
+  if [[ -f "$AZ_CFG" ]]; then
+    location="$(az_cfg location)" group_prefix="$(az_cfg group_prefix)"
+    [[ "$location" =~ ^[a-z0-9]+$ && "$group_prefix" =~ ^mlz-idp-[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+      die "config/$ENV/azure.yaml: location and group_prefix (starting mlz-idp-) must be set"
+    azure="$(jq -n --arg l "$location" --arg p "$group_prefix" '{location: $l, groupPrefix: $p}')"
+  fi
+  out="$CL_TMP/phase7.json"
+  jq -n --arg name "$PLATFORM_ENV_CONFIG" --arg env "$ENV" --arg cluster "$CL_CLUSTER" --arg region "$region" \
+    --arg bucket "$bucket_prefix" --argjson azure "$azure" '{
+      apiVersion: "apiextensions.crossplane.io/v1beta1", kind: "EnvironmentConfig",
+      metadata: {name: $name, labels: {"idp.internal/golden-path": "platform"}},
+      data: ({env: $env, cluster: $cluster, aws: {region: $region, bucketPrefix: $bucket}}
+             + (if $azure then {azure: $azure} else {} end))}' >"$out"
+  echo "$out"
+}
+
 # Phase 4 (ADR-0025): the Azure provider's sign-in. Looks up the tenant and the managed identity's client ID read-only,
 # checks the identity trusts exactly this cluster's issuer and the provider's service account, and fills in the
 # placeholders. Never prints an ID.
@@ -660,6 +690,15 @@ do_up() {
       { rm -f "$phase6"; die "couldn't apply EnvironmentConfig $AZ_VM_ENV_CONFIG"; }
     rm -f "$phase6"
     echo "   applied: environmentconfig.apiextensions.crossplane.io/$AZ_VM_ENV_CONFIG (IDs not shown)"
+  fi
+
+  if [[ -d "$BOOT/crossplane" ]] && drc_crd_established >/dev/null 2>&1; then
+    say "Phase 7: platform settings for the team request APIs (EnvironmentConfig $PLATFORM_ENV_CONFIG)"
+    phase7="$(render_phase7)" || exit 1
+    oc apply --server-side --field-manager="$FIELD_MANAGER" -f "$phase7" >/dev/null 2>&1 ||
+      { rm -f "$phase7"; die "couldn't apply EnvironmentConfig $PLATFORM_ENV_CONFIG"; }
+    rm -f "$phase7"
+    echo "   applied: environmentconfig.apiextensions.crossplane.io/$PLATFORM_ENV_CONFIG"
   fi
 
   say "Waiting for $(root_app) to be Synced and Healthy"
