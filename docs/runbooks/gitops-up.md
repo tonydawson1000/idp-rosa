@@ -34,6 +34,10 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six ph
    template can give every part of a VM its full Azure ID and a rebuild adopts it), the signed-in Azure user
    as the VM password reader, and the sizes, images, disk, network, shutdown and placeholder key from
    `config/<env>/azure-vm.yaml`. Needs a user sign-in (`az login` as yourself, not a service principal).
+7. When Crossplane is in git: applies the `idp-platform` EnvironmentConfig that the team request APIs read
+   (ADR-0029): the environment,
+   cluster and AWS region, the bucket name prefix from `config/<env>/crossplane.yaml` and, when Azure is configured,
+   the Azure region and resource group name prefix from `config/<env>/azure.yaml`. No lookups and no IDs.
 
 It then waits until the root application is `Synced` and `Healthy`, and checks that the Argo CD controller holds no
 RBAC escalation, operator, cluster-configuration or user rights.
