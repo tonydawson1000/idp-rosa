@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **chore(config):** move the sandbox gitops pin to the team request apis
 - **docs(adr):** request every golden-path resource through a team request api
 - **feat(scripts):** adopt aws golden-path vms after a cluster rebuild
 - **fix(scripts):** pass the azure subscription to the vm golden path in gitops-up phase 6
