@@ -35,7 +35,7 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six ph
    as the VM password reader, and the sizes, images, disk, network, shutdown and placeholder key from
    `config/<env>/azure-vm.yaml`. Needs a user sign-in (`az login` as yourself, not a service principal).
 7. When Crossplane is in git: applies the `idp-platform` EnvironmentConfig that the team request APIs read
-   (ADR-0029): the environment,
+   ([ADR-0029](../adr/0029-request-every-golden-path-resource-through-a-team-request-api.md)): the environment,
    cluster and AWS region, the bucket name prefix from `config/<env>/crossplane.yaml` and, when Azure is configured,
    the Azure region and resource group name prefix from `config/<env>/azure.yaml`. No lookups and no IDs.
 

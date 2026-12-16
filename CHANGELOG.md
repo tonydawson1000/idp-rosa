@@ -5,7 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
-- **feat(scripts):** give the team request apis their platform settings in gitops-up
+- **docs(adr):** request every golden-path resource through a team request api
 - **feat(scripts):** adopt aws golden-path vms after a cluster rebuild
 - **fix(scripts):** pass the azure subscription to the vm golden path in gitops-up phase 6
 - **docs(docs):** make the allowed signers step safe to rerun and strip windows line endings
