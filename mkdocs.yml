@@ -65,6 +65,7 @@ nav:
       - "0026 AWS VM golden path": adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md
       - "0027 Azure VM golden path": adr/0027-azure-virtual-machines-through-a-crossplane-golden-path.md
       - "0028 AWS VM adoption after a rebuild": adr/0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md
+      - "0029 Every resource is a team request": adr/0029-request-every-golden-path-resource-through-a-team-request-api.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 10-account-roles: reference/10-account-roles.md
