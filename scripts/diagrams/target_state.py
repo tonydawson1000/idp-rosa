@@ -128,7 +128,7 @@ USERS_EDGE = {"color": "#147eba", "penwidth": "1.4"}
 
 
 def environment(name, purpose, cidrs, pools):
-    """One environment's VPC (stack 20) and cluster workers (stack 40). Returns (endpoint, ingress NLB)."""
+    """One environment's VPC (stack 020) and cluster workers (stack 500). Returns (endpoint, ingress NLB)."""
     vpc_cidr, private_cidr, public_cidr = cidrs
     with Cluster(group("g_vpc", f"idp-{name}  {vpc_cidr}\n{purpose}"), graph_attr=VPC):
         with Cluster(group("g_private", f"private {private_cidr}"), graph_attr=PRIVATE):

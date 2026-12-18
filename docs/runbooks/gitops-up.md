@@ -2,7 +2,7 @@
 
 **When:** after `make cluster-up` (start of day), after `make gitops-down`, or to apply a new bootstrap pin (for
 example an operator upgrade). Safe to re-run: it changes nothing that is already as it should be.
-**Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform. Needs the cluster from `40-cluster`.
+**Layer:** GitOps ([ADR-0020](../adr/0020-gitops-bootstrap.md)), not Terraform. Needs the cluster from `500-cluster`.
 
 It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six phases:
 
@@ -17,7 +17,7 @@ It applies the bootstrap from `idp-gitops` at the pinned commit, in up to six ph
    `config/<env>/crossplane.yaml`, checks that the role exists and trusts exactly the provider's service account,
    and never prints it. Once the AWS VM golden path is in git
    ([ADR-0026](../adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md)), the EC2 and Secrets Manager
-   providers get their roles the same way, from `config/<env>/aws-vm.yaml` (stack `36-aws-vm` must be applied).
+   providers get their roles the same way, from `config/<env>/aws-vm.yaml` (stack `100-crossplane-aws` must be applied).
 4. When the Azure provider is in git ([ADR-0025](../adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md)):
    waits for the Azure provider family's kinds, then applies the Azure provider's sign-in. It reads the subscription
    from `ARM_SUBSCRIPTION_ID`, checks its name against `config/<env>/azure.yaml`, looks up the tenant and the managed
@@ -95,12 +95,12 @@ Upgrades go through review and are tested on `sandbox` before any other environm
 | `the bootstrap grants Argo CD rights it must never have` | A role in `bootstrap/<cluster>/argocd/` uses `*`, `impersonate`, or `escalate`/`bind` without `resourceNames` | Narrow the role in `idp-gitops` (ADR-0023) |
 | `can't parse the rendered RBAC` with `no matches for kind "AppProject"` | An older `gitops.sh` checked the whole bootstrap before the operator existed (fresh cluster) | Update the repo: the check now reads only the role documents |
 | Crossplane resources show `AssumeRoleWithWebIdentity ... StatusCode: 403` | The provider's token audience or subject doesn't match the role's trust | Decode the token's claims in the provider pod (`iss`, `aud`, `sub`; never print the token). `aud` must be `sts.amazonaws.com` (set by `eks.amazonaws.com/audience` in the provider's runtime config; ROSA defaults to `openshift`) |
-| `the Azure provider needs an Azure sign-in` / `ARM_SUBSCRIPTION_ID must be set` | No `az login`, or the subscription isn't in your environment file | `az login`; add `ARM_SUBSCRIPTION_ID` ([Azure identity up](azure-identity-up.md)) |
-| `managed identity ... not found` / `must have exactly one federated credential ...` | Stack `35-azure-identity` not applied, or its trust doesn't match this cluster | Apply or re-apply stack 35 ([Azure identity up](azure-identity-up.md)) |
-| `... must have exactly one federated credential per VM provider service account` | Stack `37-azure-vm` not applied, or `config/<env>/azure-vm.yaml` changed since | Apply stack 37 ([Azure VM golden path up](azure-vm-up.md)) |
+| `the Azure provider needs an Azure sign-in` / `ARM_SUBSCRIPTION_ID must be set` | No `az login`, or the subscription isn't in your environment file | `az login`; add `ARM_SUBSCRIPTION_ID` ([Crossplane Azure up](crossplane-azure-up.md)) |
+| `managed identity ... not found` / `must have exactly one federated credential ...` | Stack `110-crossplane-azure` not applied, or its trust doesn't match this cluster | Apply or re-apply stack 110 ([Crossplane Azure up](crossplane-azure-up.md)) |
+| `... must have exactly one federated credential per VM provider service account` | Stack `110-crossplane-azure` not applied, or `config/<env>/azure-vm.yaml` changed since | Apply stack 110 ([Azure VM golden path up](crossplane-azure-up.md)) |
 | `can't look up the signed-in Azure user` | Signed in to Azure as a service principal, or no sign-in | `az login` as yourself |
 | The Azure smoke-test group stays `Synced=False` with `AADSTS700211` or `AADSTS70021` | The token's issuer, subject or audience doesn't match the federated credential | Check the provider pod's projected token audience is `api://AzureADTokenExchange` and the service account is `crossplane-provider-azure`; never print the token |
-| `IAM role ... not found` / `doesn't trust exactly ...` | Stack `30-cluster-iam` not applied, or `crossplane.yaml` changed without applying it | `make plan STACK=30-cluster-iam`, review, apply ([foundation up](foundation-up.md)) |
+| `IAM role ... not found` / `doesn't trust exactly ...` | Stack `100-crossplane-aws` not applied, or `crossplane.yaml` changed without applying it | `make plan STACK=100-crossplane-aws`, review, apply ([Crossplane AWS up](crossplane-aws-up.md)) |
 | Timed out waiting for Crossplane's `DeploymentRuntimeConfig` kind | The `crossplane` application can't install the chart | Open the `crossplane` application in Argo CD; check the `platform-crossplane-install` project allows every kind it reports |
 | `the Argo CD controller still holds rights it must not have` | The operator hasn't applied aggregated roles, or a role grants too much | `oc get clusterrole openshift-gitops-openshift-gitops-argocd-application-controller -o yaml` (expect an `aggregationRule` and no own rules); re-run |
 | An application reports `denied` by `idp-argocd-rbac-guardrails` | It tried an RBAC change the guardrail refuses | Expected for anything that would widen Argo CD's rights; see ADR-0023 |

@@ -5,12 +5,12 @@
 #
 # Usage: scripts/tf.sh <init|plan|apply|destroy|output> <stack> [env]
 #   AUTO_APPROVE=1                   skip Terraform's interactive approval (automation only)
-#   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy 10-account-roles / 20-network / 30-cluster-iam and the
-#                                    persistent 35-azure-identity / 36-aws-vm / 37-azure-vm
+#   CONFIRM_FOUNDATION_DESTROY=yes   required to destroy any persistent stack: everything except the daily clusters
+#                                    (500-599). 00-bootstrap is never destroyed.
 set -euo pipefail
 
 ACTION="${1:?usage: tf.sh <init|plan|apply|destroy|output> <stack> [env]}"
-STACK="${2:?stack required, e.g. 40-cluster}"
+STACK="${2:?stack required, e.g. 500-cluster}"
 ENV="${3:-sandbox}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +27,7 @@ REGION="$(cfg region)"
 BUCKET_PREFIX="$(cfg bucket_prefix)"
 
 case "$STACK" in
-  00-bootstrap | 10-account-roles) SCOPE="account" ;;
+  00-bootstrap | 010-account-roles) SCOPE="account" ;;
   *)
     SCOPE="$ENV"
     [[ -d "$ROOT/config/$ENV" ]] || die "no config for env '$ENV' (expected config/$ENV/)"
@@ -37,7 +37,8 @@ esac
 if [[ "$ACTION" == "destroy" ]]; then
   case "$STACK" in
     00-bootstrap) die "refusing to destroy the state bucket stack (see docs/runbooks/bootstrap-new-account.md)" ;;
-    10-* | 20-* | 30-* | 35-* | 36-* | 37-*)
+    5[0-9][0-9]-*) ;; # clusters: the daily layer (ADR-0030 bands)
+    *)
       [[ "${CONFIRM_FOUNDATION_DESTROY:-}" == "yes" ]] ||
         die "$STACK is a persistent foundation layer. Re-run with CONFIRM_FOUNDATION_DESTROY=yes if you really mean it."
       ;;
@@ -45,21 +46,21 @@ if [[ "$ACTION" == "destroy" ]]; then
 fi
 
 case "$STACK" in
-  10-* | 30-* | 40-*)
+  010-* | 030-* | 5[0-9][0-9]-*)
     [[ -n "${RHCS_CLIENT_ID:-}" && -n "${RHCS_CLIENT_SECRET:-}" ]] ||
       die "RHCS_CLIENT_ID / RHCS_CLIENT_SECRET (Red Hat service account) must be set for $STACK"
     ;;
 esac
 
 # Azure stacks (ADR-0025): the subscription comes from the private environment file, the sign-in from the Azure CLI.
-if [[ "$STACK" =~ ^(35|37)- && "$ACTION" =~ ^(plan|apply|destroy)$ ]]; then
+if [[ "$STACK" == 110-crossplane-azure && "$ACTION" =~ ^(plan|apply|destroy)$ ]]; then
   [[ "${ARM_SUBSCRIPTION_ID:-}" =~ ^[0-9a-fA-F-]{36}$ ]] ||
     die "ARM_SUBSCRIPTION_ID must be set for $STACK (kept out of git; see config/<env>/azure.yaml in docs/configuration.md)"
   command -v az >/dev/null && az account show >/dev/null 2>&1 ||
     die "$STACK signs in with the Azure CLI: run 'az login' first"
 fi
 
-if [[ "$STACK" == 10-* && "$ACTION" =~ ^(plan|apply)$ && -z "${TF_VAR_budget_alert_emails:-}" ]]; then
+if [[ "$STACK" == 010-* && "$ACTION" =~ ^(plan|apply)$ && -z "${TF_VAR_budget_alert_emails:-}" ]]; then
   die "TF_VAR_budget_alert_emails must be set for $STACK (kept out of git), e.g. export TF_VAR_budget_alert_emails='[\"team@example.com\"]'"
 fi
 

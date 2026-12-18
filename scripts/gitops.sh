@@ -267,7 +267,7 @@ role_arn() {
   [[ "$role" =~ ^idp-[a-z0-9-]{1,50}$ ]] || die "invalid IAM role name '$role' in config/$ENV/"
   [[ "$ns" =~ ^[a-z0-9-]{1,63}$ && "$sa" =~ ^[a-z0-9-]{1,63}$ ]] || die "invalid provider namespace or service account in config/$ENV/"
   trust="$(aws iam get-role --role-name "$role" --query Role.AssumeRolePolicyDocument --output json 2>/dev/null)" ||
-    die "IAM role $role not found: apply its stack first (docs/runbooks/foundation-up.md, docs/runbooks/aws-vm-up.md)"
+    die "IAM role $role not found: apply its stack first (docs/runbooks/crossplane-aws-up.md)"
   # Exactly one Allow statement, and its only subject condition is an exact match on this service account.
   printf '%s' "$trust" | jq -e --arg sub "system:serviceaccount:$ns:$sa" '
     [.Statement[] | select(.Effect == "Allow")] as $allow
@@ -421,8 +421,8 @@ render_phase5() {
   project="$(awk '$1 == "project:" { print $2; exit }' "$ACCOUNT_CFG")"
   [[ "$project" =~ ^[a-z0-9-]+$ ]] || die "config/account.yaml: project must be set"
   vpc="$(aws ec2 describe-vpcs --region "$region" --filters "Name=tag:project,Values=$project" "Name=tag:env,Values=$ENV" \
-    "Name=tag:stack,Values=20-network" --query 'Vpcs[].VpcId' --output text 2>/dev/null)" || die "can't look up the $ENV VPC"
-  [[ "$vpc" =~ ^vpc-[0-9a-f]{8,17}$ ]] || die "expected exactly one $ENV VPC tagged stack=20-network (apply stack 20 first)"
+    "Name=tag:stack,Values=020-network" --query 'Vpcs[].VpcId' --output text 2>/dev/null)" || die "can't look up the $ENV VPC"
+  [[ "$vpc" =~ ^vpc-[0-9a-f]{8,17}$ ]] || die "expected exactly one $ENV VPC tagged stack=020-network (apply stack 020 first)"
   subnets="$(aws ec2 describe-subnets --region "$region" --filters "Name=vpc-id,Values=$vpc" \
     "Name=tag:kubernetes.io/role/internal-elb,Values=1" --query 'Subnets[].SubnetId' --output json 2>/dev/null)" ||
     die "can't look up the $ENV private subnets"
@@ -431,7 +431,7 @@ render_phase5() {
   profile="$(vm_cfg vm_instance)"
   profile_arn="$(aws iam get-instance-profile --instance-profile-name "$profile" --query InstanceProfile.Arn \
     --output text 2>/dev/null)" && [[ "$profile_arn" == arn:*:instance-profile/"$profile" ]] ||
-    die "instance profile $profile not found: apply stack 36-aws-vm first (docs/runbooks/aws-vm-up.md)"
+    die "instance profile $profile not found: apply stack 100-crossplane-aws first (docs/runbooks/crossplane-aws-up.md)"
   # A failed lookup stops gitops-up here: an empty map is never written (fail closed, ADR-0028).
   adopt="$(aws_vm_adopt_map "$region" "$vpc" "$subnets" "$profile_arn" "$(vm_cfg secret_prefix)")" || exit 1
   jq -e 'type == "object"' <<<"$adopt" >/dev/null || die "the AWS VM adoption map isn't an object"
@@ -492,7 +492,7 @@ render_phase6() {
 # Phase 7 (ADR-0029): the platform settings the bucket and resource group APIs read, as the idp-platform
 # EnvironmentConfig: the environment, cluster and AWS region, the bucket name prefix (config/<env>/crossplane.yaml)
 # and, when Azure is configured, the Azure region and resource group name prefix (config/<env>/azure.yaml). The same
-# prefixes the IAM role (stack 30) and Azure Policy (stack 35) enforce. No IDs, no lookups.
+# prefixes the IAM role (stack 100) and Azure Policy (stack 110) enforce. No IDs, no lookups.
 render_phase7() {
   local out region bucket_prefix azure="null" location group_prefix
   region="$(awk '$1 == "region:" { print $2; exit }' "$ACCOUNT_CFG")"
@@ -536,7 +536,7 @@ render_phase4() {
     die "ARM_SUBSCRIPTION_ID isn't the subscription named '$sub_name' (config/$ENV/azure.yaml)"
   tenant="$(az account show --subscription "$sub" --query tenantId -o tsv 2>/dev/null)"
   client="$(az identity show --subscription "$sub" -g "$rg" -n "$ident" --query clientId -o tsv 2>/dev/null)" ||
-    die "managed identity $ident not found: apply stack 35-azure-identity first (docs/runbooks/azure-identity-up.md)"
+    die "managed identity $ident not found: apply stack 110-crossplane-azure first (docs/runbooks/crossplane-azure-up.md)"
   [[ "$tenant" =~ $GUID_RE && "$client" =~ $GUID_RE ]] || die "unexpected tenant or client ID format"
 
   # The identity must trust exactly this cluster's issuer, the provider's service account and Azure's audience.
@@ -546,7 +546,7 @@ render_phase4() {
     die "can't list the federated credentials of $ident"
   printf '%s' "$fic" | jq -e --arg iss "$issuer" --arg sub "system:serviceaccount:$ns:$sa" --arg aud "$AZ_AUDIENCE" '
     length == 1 and .[0].issuer == $iss and .[0].subject == $sub and .[0].audiences == [$aud]' >/dev/null ||
-    die "$ident must have exactly one federated credential, trusting this cluster's issuer, system:serviceaccount:$ns:$sa and $AZ_AUDIENCE (re-apply stack 35-azure-identity)"
+    die "$ident must have exactly one federated credential, trusting this cluster's issuer, system:serviceaccount:$ns:$sa and $AZ_AUDIENCE (re-apply stack 110-crossplane-azure)"
 
   out="$(render "$dir" "$PHASE4_KINDS")" || exit 1
   # With the Azure VM golden path (ADR-0027): a second sign-in, "vm", with the VM providers' own identity, which must
@@ -557,14 +557,14 @@ render_phase4() {
     vm_ident="$(yaml_json "$AZ_VM_CFG" | jq -r '.identity.name')"
     [[ "$vm_ident" =~ ^idp-[a-z0-9-]{1,60}$ ]] || die "config/$ENV/azure-vm.yaml: invalid identity.name"
     vm_client="$(az identity show --subscription "$sub" -g "$rg" -n "$vm_ident" --query clientId -o tsv 2>/dev/null)" ||
-      die "managed identity $vm_ident not found: apply stack 37-azure-vm first (docs/runbooks/azure-vm-up.md)"
+      die "managed identity $vm_ident not found: apply stack 110-crossplane-azure first (docs/runbooks/crossplane-azure-up.md)"
     [[ "$vm_client" =~ $GUID_RE ]] || die "unexpected client ID format for $vm_ident"
     fic="$(az identity federated-credential list --subscription "$sub" -g "$rg" --identity-name "$vm_ident" -o json 2>/dev/null)" ||
       die "can't list the federated credentials of $vm_ident"
     want="$(yaml_json "$AZ_VM_CFG" | jq -c '[.provider.namespace as $ns | .provider.service_accounts[] | "system:serviceaccount:\($ns):\(.)"] | sort')"
     printf '%s' "$fic" | jq -e --arg iss "$issuer" --arg aud "$AZ_AUDIENCE" --argjson want "$want" '
       ([.[].subject] | sort) == $want and all(.[]; .issuer == $iss and .audiences == [$aud])' >/dev/null ||
-      die "$vm_ident must have exactly one federated credential per VM provider service account in config/$ENV/azure-vm.yaml, for this cluster's issuer and $AZ_AUDIENCE (re-apply stack 37-azure-vm)"
+      die "$vm_ident must have exactly one federated credential per VM provider service account in config/$ENV/azure-vm.yaml, for this cluster's issuer and $AZ_AUDIENCE (re-apply stack 110-crossplane-azure)"
   fi
   expected="azure.m.upbound.io/v1beta1/ClusterProviderConfig/default"
   [[ -z "$vm" ]] || expected="$expected,azure.m.upbound.io/v1beta1/ClusterProviderConfig/$(yaml_json "$AZ_VM_CFG" | jq -r '.provider_config')"
@@ -662,7 +662,7 @@ do_up() {
     echo "   applied: environmentconfig.apiextensions.crossplane.io/$VM_ENV_CONFIG (IDs not shown)"
     echo "   VMs to adopt after a rebuild (ADR-0028): $(cat "$CL_TMP/phase5.adopted")"
     if [[ -s "$CL_TMP/phase5.blocked" ]]; then
-      echo "   WARN: blocked requests, nothing is created for them until someone sorts them out (docs/runbooks/aws-vm-up.md):"
+      echo "   WARN: blocked requests, nothing is created for them until someone sorts them out (docs/runbooks/crossplane-aws-up.md):"
       sed 's/^/     /' "$CL_TMP/phase5.blocked"
     fi
     rm -f "$CL_TMP/phase5.blocked" "$CL_TMP/phase5.adopted"

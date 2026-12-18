@@ -11,12 +11,12 @@ rosa list clusters
 aws elbv2 describe-load-balancers --region eu-west-2 --query 'LoadBalancers[].[LoadBalancerName,VpcId]'
 ```
 
-Suspect anything in the sandbox VPC when `make output STACK=40-cluster` shows no cluster.
+Suspect anything in the sandbox VPC when `make output STACK=500-cluster` shows no cluster.
 
 ## Resolve, in this order
 
 1. **Cluster still in OCM but not in state:** `rosa delete cluster -c <name> --watch`, then
-   `rosa delete operator-roles` and `rosa delete oidc-provider` **only if** they're not managed by `30-cluster-iam`.
+   `rosa delete operator-roles` and `rosa delete oidc-provider` **only if** they're not managed by `030-cluster-iam`.
    Normally they are, so leave them.
 2. **Load balancers in the sandbox VPC:** delete them in the console or CLI after
    confirming they carry the cluster's `kubernetes.io/cluster/...` tag.

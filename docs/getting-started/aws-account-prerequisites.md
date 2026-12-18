@@ -87,7 +87,7 @@ Personal offline tokens are not used.
 2. Give it permission to manage OpenShift clusters: add it to a *User Access* group with an OCM
    role that permits cluster creation **(confirm the exact role name used in your org)**.
 3. Store the client id and secret in your password manager. Never commit them. Export them before
-   running stacks 10, 30 or 40:
+   running stacks 010, 030 or 500:
 
     ```bash
     export RHCS_CLIENT_ID=...

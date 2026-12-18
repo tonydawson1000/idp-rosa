@@ -1,6 +1,6 @@
 # 0004 Split infrastructure into lifecycle layers
 
-- **Status:** Accepted
+- **Status:** Accepted; stack names changed by [0030](0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md)
 - **Date:** 2026-11-30
 - **Deciders:** platform engineering
 

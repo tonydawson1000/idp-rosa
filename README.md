@@ -5,12 +5,14 @@ developer platform. All configuration lives as code in `config/`; all operations
 
 ```text
 config/        YAML settings (account-wide + per environment), JSON-Schema validated
-stacks/        Terraform, one state per layer:
-  00-bootstrap      S3 state bucket            once per account
-  10-account-roles  account roles, budget, guardrails  once per account
-  20-network        VPC + subnets + NAT        persistent
-  30-cluster-iam    OIDC config + operator roles + Crossplane role  persistent
-  40-cluster        ROSA HCP cluster           destroyed/recreated daily
+stacks/        Terraform, one state per layer, numbered in bands (ADR-0030):
+  00-bootstrap          S3 state bucket                      once per account
+  010-account-roles     account roles, budget, guardrails    once per account
+  020-network           VPC + subnets + NAT                  persistent
+  030-cluster-iam       OIDC config + operator roles         persistent
+  100-crossplane-aws    Crossplane's AWS provider roles      persistent
+  110-crossplane-azure  Crossplane's Azure identities        persistent
+  500-cluster           ROSA HCP cluster                     destroyed/recreated daily
 scripts/       tf.sh (runs every stack), preflight.sh, cost-check.sh
 docs/          MkDocs/TechDocs site: getting started, runbooks, ADRs, reference
 .claude/       Claude Code skills and persona agents

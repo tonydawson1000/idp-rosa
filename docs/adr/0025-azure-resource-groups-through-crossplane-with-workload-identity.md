@@ -1,6 +1,6 @@
 # 0025 Reach Azure through Crossplane with workload identity federation, starting with resource groups
 
-- **Status:** Accepted
+- **Status:** Accepted; stack 35 merged into 110-crossplane-azure by [0030](0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md)
 - **Date:** 2026-12-09
 - **Deciders:** platform engineering
 

@@ -74,7 +74,7 @@ Adding a type or scope means updating `.pre-commit-config.yaml`, the PR title ch
 Add `!` after the scope (and optionally a `BREAKING CHANGE:` footer) when someone must act. In this repo that means
 the change:
 
-- destroys or replaces a **persistent** resource (anything in stacks 00–30), or
+- destroys or replaces a **persistent** resource (anything in a stack below the 500 band, ADR-0030), or
 - changes the config schema incompatibly, or
 - changes state keys or the stack layout.
 

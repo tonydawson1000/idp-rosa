@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=../schema/azure.schema.json
 #
-# Crossplane's Azure identity for the "sandbox" environment (ADR-0025). Read by stack 35-azure-identity (the managed
+# Crossplane's Azure identity for the "sandbox" environment (ADR-0025). Read by stack 110-crossplane-azure (the managed
 # identity, its federated credential, its role and the Azure Policy guardrails) and by `make gitops-up` (to look up the
 # identity's client ID and check its trust). Subscription and tenant IDs are never in git: ARM_SUBSCRIPTION_ID comes
 # from your private environment file.
 
-# The subscription stack 35 and gitops-up must be pointed at, checked by its display name so a different subscription
+# The subscription stack 110 and gitops-up must be pointed at, checked by its display name so a different subscription
 # selected by ARM_SUBSCRIPTION_ID is refused. Named "mlz-idp-<env>" like the platform's other resources, so it can't be
 # confused with a default-named one. Not a secret. To move to another subscription: change this, ARM_SUBSCRIPTION_ID,
-# and re-apply stack 35.
+# and re-apply stack 110.
 subscription_name: mlz-idp-sandbox
 
 # Region for the identity and, enforced by Azure Policy, for every resource group Crossplane creates.

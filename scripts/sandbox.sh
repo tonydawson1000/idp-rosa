@@ -4,7 +4,7 @@
 #   scripts/sandbox.sh up     sign-ins -> preflight -> cluster-up -> gitops-up -> cluster-login -> status
 #   scripts/sandbox.sh down   sign-in  -> cluster-down -> cost-check
 #
-# Only the cluster layer (stack 40) is auto-approved, and only for the sandbox environment: it is rebuilt every day
+# Only the cluster layer (stack 500) is auto-approved, and only for the sandbox environment: it is rebuilt every day
 # (ADR-0019 keeps what Crossplane created). Foundation stacks, gitops-down and anything else still need their own
 # commands. Sign-ins: if the AWS (or, for gitops, Azure) session has expired, it starts the browser sign-in and waits
 # for you to approve it. Loads ~/.config/idp-rosa/env (override with IDP_ENV_FILE) if it exists.
@@ -66,7 +66,7 @@ aws_signin() {
 azure_signin() {  # only when the Azure provider is configured (gitops-up phase 4 needs it)
   [[ -f "$ROOT/config/$ENV/azure.yaml" ]] || { echo "no Azure config: skipped"; return 0; }
   command -v az >/dev/null 2>&1 || { echo "ERROR: az isn't installed (needed by gitops-up phase 4)"; return 1; }
-  [[ -n "${ARM_SUBSCRIPTION_ID:-}" ]] || { echo "ERROR: ARM_SUBSCRIPTION_ID isn't set (see the Azure identity up runbook)"; return 1; }
+  [[ -n "${ARM_SUBSCRIPTION_ID:-}" ]] || { echo "ERROR: ARM_SUBSCRIPTION_ID isn't set (see the Crossplane Azure up runbook)"; return 1; }
   if az account show --subscription "$ARM_SUBSCRIPTION_ID" >/dev/null 2>&1; then
     echo "Azure session OK"
     return 0

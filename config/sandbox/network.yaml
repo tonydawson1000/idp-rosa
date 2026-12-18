@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schema/network.schema.json
 #
-# Network foundations for the "sandbox" environment (stack 20-network).
+# Network foundations for the "sandbox" environment (stack 020-network).
 # Persistent: NOT destroyed by `make cluster-down`.
 
 name: idp-sandbox

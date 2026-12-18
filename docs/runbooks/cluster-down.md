@@ -1,11 +1,11 @@
 # Runbook: cluster down (end of day)
 
-**Stack:** `40-cluster` only. Foundations (account roles, VPC, OIDC, operator roles) are kept.
+**Stack:** `500-cluster` only. Foundations (account roles, VPC, OIDC, operator roles) are kept.
 
 ## One command
 
 `make sandbox-down` does this for the `sandbox` and ends with a summary of each step and `RESULT: SUCCESS` or
-`FAILED`. It checks your AWS sign-in (starting the browser sign-in if it has expired), destroys `40-cluster` without
+`FAILED`. It checks your AWS sign-in (starting the browser sign-in if it has expired), destroys `500-cluster` without
 asking for approval, then runs `make cost-check`. What is lost: the cluster and everything only on it. Foundation
 stacks, and what Crossplane created in the clouds, stay
 ([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)).
@@ -19,7 +19,7 @@ stacks, and what Crossplane created in the clouds, stay
    ([ADR-0020](../adr/0020-gitops-bootstrap.md)). Crossplane-managed AWS resources stay ([ADR-0019](../adr/0019-keep-crossplane-resources-across-rebuilds.md)).
 4. Optional: `make cluster-logout` revokes your `make cluster-login` token and deletes its kubeconfig. Destroying the
    cluster invalidates the token anyway; this just tidies the file.
-5. `make cluster-down`. Review the destroy plan: it must list only `40-cluster` resources. Type `yes`.
+5. `make cluster-down`. Review the destroy plan: it must list only `500-cluster` resources. Type `yes`.
 6. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design. A `LEFTOVER` security group is removed with [Orphan cleanup](orphan-cleanup.md) (step 3).
 7. The ROSA list at the top of the same `make cost-check` output no longer shows `idp-sandbox`. The pre-existing cluster is still listed and must be untouched.
 
