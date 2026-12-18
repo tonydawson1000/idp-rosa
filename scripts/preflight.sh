@@ -87,7 +87,7 @@ if [[ -n "${TF_VAR_budget_alert_emails:-}" ]]; then
   n="$(printf '%s' "$TF_VAR_budget_alert_emails" | grep -o '@' | wc -l | tr -d ' ')"
   ok "TF_VAR_budget_alert_emails set ($n recipient(s))"
 else
-  bad "TF_VAR_budget_alert_emails not set (needed for 10-account-roles; kept out of git)"
+  bad "TF_VAR_budget_alert_emails not set (needed for 010-account-roles; kept out of git)"
 fi
 
 echo "== Config ($ENV)"

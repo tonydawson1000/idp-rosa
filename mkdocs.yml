@@ -24,9 +24,8 @@ nav:
   - Runbooks:
       - Bootstrap a new account: runbooks/bootstrap-new-account.md
       - Foundation up: runbooks/foundation-up.md
-      - Azure identity up: runbooks/azure-identity-up.md
-      - AWS VM golden path up: runbooks/aws-vm-up.md
-      - Azure VM golden path up: runbooks/azure-vm-up.md
+      - Crossplane AWS up: runbooks/crossplane-aws-up.md
+      - Crossplane Azure up: runbooks/crossplane-azure-up.md
       - Cluster up (start of day): runbooks/cluster-up.md
       - Cluster down (end of day): runbooks/cluster-down.md
       - GitOps up: runbooks/gitops-up.md
@@ -66,12 +65,12 @@ nav:
       - "0027 Azure VM golden path": adr/0027-azure-virtual-machines-through-a-crossplane-golden-path.md
       - "0028 AWS VM adoption after a rebuild": adr/0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md
       - "0029 Every resource is a team request": adr/0029-request-every-golden-path-resource-through-a-team-request-api.md
+      - "0030 Stack bands, one Crossplane stack per cloud": adr/0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
-      - 10-account-roles: reference/10-account-roles.md
-      - 20-network: reference/20-network.md
-      - 30-cluster-iam: reference/30-cluster-iam.md
-      - 35-azure-identity: reference/35-azure-identity.md
-      - 36-aws-vm: reference/36-aws-vm.md
-      - 37-azure-vm: reference/37-azure-vm.md
-      - 40-cluster: reference/40-cluster.md
+      - 010-account-roles: reference/010-account-roles.md
+      - 020-network: reference/020-network.md
+      - 030-cluster-iam: reference/030-cluster-iam.md
+      - 100-crossplane-aws: reference/100-crossplane-aws.md
+      - 110-crossplane-azure: reference/110-crossplane-azure.md
+      - 500-cluster: reference/500-cluster.md

@@ -145,14 +145,14 @@ azure_section() {
   env="$(basename "$(dirname "$cfg")")"
   sub_name="$(awk '$1 == "subscription_name:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
   prefix="$(awk '$1 == "group_prefix:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"
-  idrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"  # stack 35's identity group
-  vmcfg="$(dirname "$cfg")/azure-vm.yaml"  # stack 37's golden-path VM group, when the environment has one
+  idrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$cfg")"  # stack 110's identity group
+  vmcfg="$(dirname "$cfg")/azure-vm.yaml"  # stack 110's golden-path VM group, when the environment has one
   [[ -f "$vmcfg" ]] && vmrg="$(awk '$1 == "resource_group:" { gsub(/"/, "", $2); print $2; exit }' "$vmcfg")"
   echo
   echo "== Azure resource groups for $env (subscription $sub_name, groups $prefix-*)"
   sub="${ARM_SUBSCRIPTION_ID:-}"
   if ! command -v az >/dev/null 2>&1; then echo "  (skipped: az isn't installed)"; return; fi
-  if [[ -z "$sub" ]]; then echo "  (skipped: ARM_SUBSCRIPTION_ID isn't set; see the Azure identity up runbook)"; return; fi
+  if [[ -z "$sub" ]]; then echo "  (skipped: ARM_SUBSCRIPTION_ID isn't set; see the Crossplane Azure up runbook)"; return; fi
   if [[ "$(az account show --subscription "$sub" --query name -o tsv 2>/dev/null)" != "$sub_name" ]]; then
     echo "  (skipped: not logged in to Azure, or ARM_SUBSCRIPTION_ID isn't the subscription named $sub_name: az login)"
     return
@@ -173,22 +173,22 @@ azure_section() {
     [[ "$ttl" == "None" || -z "$ttl" ]] && ttl="-"
     [[ "$ttl" != "-" && ! "$ttl" > "$today" ]] && status="TTL PASSED: delete it through git (remove the request); $status"
     [[ "$name" != "$prefix-"* ]] && status="NOT NAMED $prefix-*: investigate (the Azure policy should deny this)"
-    [[ "$name" == "$idrg" ]] && status="platform identity (stack 35-azure-identity; managed identities are free)"
-    [[ -n "$vmrg" && "$name" == "$vmrg" ]] && status="golden-path VMs (stack 37-azure-vm; see the VM section below)"
+    [[ "$name" == "$idrg" ]] && status="platform identity (stack 110-crossplane-azure; managed identities are free)"
+    [[ -n "$vmrg" && "$name" == "$vmrg" ]] && status="golden-path VMs (stack 110-crossplane-azure; see the VM section below)"
     printf '  %-44s %-10s %-11s %-9s %s\n' "$name" "$loc" "$ttl" "$n" "$status"
   done < <(az group list --subscription "$sub" \
     --query "[].[name, location, tags.ttl, tags.\"idp:managed-by\"]" -o tsv 2>/dev/null)
   [[ "$found" == 0 ]] && echo "  (none)"
   echo "  Other groups in the subscription (not ours; report only): $other"
 
-  # Golden-path VMs (ADR-0027), all in stack 37's VM group. A deallocated VM still bills its disk until its request is
+  # Golden-path VMs (ADR-0027), all in stack 110's VM group. A deallocated VM still bills its disk until its request is
   # deleted; a running one bills compute until the nightly shutdown.
   local vms
   [[ -n "$vmrg" ]] || return 0
   echo
   echo "== Azure golden-path VMs (group $vmrg): size and power state"
   if ! az group show --subscription "$sub" -n "$vmrg" >/dev/null 2>&1; then
-    echo "  (no group yet: stack 37-azure-vm not applied)"
+    echo "  (no group yet: stack 110-crossplane-azure not applied)"
   elif vms="$(az vm list -d --subscription "$sub" -g "$vmrg" --query "[].[name, hardwareProfile.vmSize, powerState, tags.ttl]" -o tsv 2>&1)"; then
     local vm size power n_vm=0 n_run=0
     while IFS=$'\t' read -r vm size power ttl; do
@@ -216,5 +216,5 @@ done
 echo
 echo "Expected while a cluster is up: its workers, its ingress load balancer and that load balancer's public IP."
 echo "Expected after 'make cluster-down': no $PROJECT-tagged instances or load balancers, no extra public IP;"
-echo "the sandbox NAT gateway + its EIP remain (persistent 20-network layer); no LEFTOVER security groups."
+echo "the sandbox NAT gateway + its EIP remain (persistent 020-network layer); no LEFTOVER security groups."
 echo "Azure: groups Crossplane created stay after cluster-down (adopted on rebuild, ADR-0019); empty groups cost nothing."

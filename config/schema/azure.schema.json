@@ -7,7 +7,7 @@
   "required": ["subscription_name", "location", "identity", "group_prefix", "required_tags", "provider"],
   "properties": {
     "subscription_name": {
-      "description": "Display name of the Azure subscription; stack 35 and gitops-up refuse any other",
+      "description": "Display name of the Azure subscription; stack 110 and gitops-up refuse any other",
       "type": "string",
       "minLength": 1,
       "maxLength": 64

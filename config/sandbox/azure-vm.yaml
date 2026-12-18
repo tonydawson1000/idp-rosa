@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schema/azure-vm.schema.json
 #
-# The Azure virtual machine golden path for the "sandbox" environment (ADR-0027). Read by stack 37-azure-vm (the VM
+# The Azure virtual machine golden path for the "sandbox" environment (ADR-0027). Read by stack 110-crossplane-azure (the VM
 # providers' managed identity, its federated credentials, role and Azure Policy guardrails) and by `make gitops-up`
 # (the "vm" provider configuration and the idp-azure-vm EnvironmentConfig the API's template reads). The subscription,
 # region and identity resource group come from config/<env>/azure.yaml. No IDs here.
@@ -10,7 +10,7 @@
 identity:
   name: idp-sandbox-crossplane-azure-vm
 
-# The resource group every golden-path VM's resources live in, created by stack 37. The VM identity's role is assigned
+# The resource group every golden-path VM's resources live in, created by stack 110. The VM identity's role is assigned
 # on this group only. Must not start with azure.yaml's group_prefix (those are the resource group golden path's).
 resource_group: idp-sandbox-platform-vms
 

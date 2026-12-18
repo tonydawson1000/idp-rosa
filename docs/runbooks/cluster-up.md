@@ -1,12 +1,12 @@
 # Runbook: cluster up (start of day)
 
-**Stack:** `40-cluster`. **Duration:** roughly 15–30 minutes (record actual times below).
+**Stack:** `500-cluster`. **Duration:** roughly 15–30 minutes (record actual times below).
 
 ## One command
 
 `make sandbox-up` does this whole runbook for the `sandbox` and ends with a summary of each step and
 `RESULT: SUCCESS` or `FAILED`. It checks your AWS (and Azure) sign-in and starts the browser sign-in if it has
-expired, runs `make preflight`, applies `40-cluster` without asking for approval, then runs `make gitops-up`,
+expired, runs `make preflight`, applies `500-cluster` without asking for approval, then runs `make gitops-up`,
 `make cluster-login` (a fresh kubeconfig for the new cluster) and `make gitops-status`. Only the cluster layer is auto-approved. Use the steps below for other environments, or to run
 one step on its own after a failure. Without a browser (WSL/SSH), run `aws sso login --use-device-code` first.
 
@@ -30,14 +30,14 @@ All the checks are read-only.
    listed too: leave them alone ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md)). Anything else tagged
    `idp-rosa`: see [Orphan cleanup](orphan-cleanup.md) before going on.
 3. `make preflight` must end `Preflight PASSED`. A warning that `idp` account roles already exist is expected once
-   `10-account-roles` is applied. Preflight also checks that the pinned `openshift_version` is still offered (Red Hat
+   `010-account-roles` is applied. Preflight also checks that the pinned `openshift_version` is still offered (Red Hat
    retires older patch releases). If it isn't, preflight lists the newest versions: update `openshift_version` in a
    pull request before going on.
 4. Check the foundation hasn't drifted. Both must report `No changes`:
 
     ```bash
-    make plan STACK=20-network
-    make plan STACK=30-cluster-iam
+    make plan STACK=020-network
+    make plan STACK=030-cluster-iam
     ```
 
 ## Steps

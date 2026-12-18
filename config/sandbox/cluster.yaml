@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../schema/cluster.schema.json
 #
 # ROSA HCP cluster for the "sandbox" environment.
-#   - oidc + operator_roles  -> stack 30-cluster-iam (persistent)
-#   - everything else        -> stack 40-cluster    (destroyed/recreated daily)
-# Values marked REQUIRED must be set before the 40-cluster plan will succeed.
+#   - oidc + operator_roles  -> stack 030-cluster-iam (persistent)
+#   - everything else        -> stack 500-cluster    (destroyed/recreated daily)
+# Values marked REQUIRED must be set before the 500-cluster plan will succeed.
 
 cluster_name: idp-sandbox
 

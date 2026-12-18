@@ -8,7 +8,7 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
 | [0002](0002-rosa-hcp-over-classic.md) | Use ROSA with Hosted Control Planes | Accepted |
 | [0003](0003-terraform-rhcs-provider.md) | Provision with Terraform and the RHCS provider | Accepted |
-| [0004](0004-layered-stacks-and-state-split.md) | Split infrastructure into lifecycle layers | Accepted |
+| [0004](0004-layered-stacks-and-state-split.md) | Split infrastructure into lifecycle layers | Accepted (amended by 0030) |
 | [0005](0005-s3-remote-state-native-locking.md) | Remote state in S3 with native locking | Accepted |
 | [0006](0006-yaml-config-as-code.md) | Configuration as YAML, read by Terraform | Accepted |
 | [0007](0007-coexist-with-existing-rosa.md) | Coexist with the pre-existing ROSA setup | Accepted |
@@ -29,8 +29,9 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0022](0022-crossplane-install-provider-and-aws-identity.md) | Install Crossplane v2 through Argo CD, with the community S3 provider and a web-identity role | Accepted (amended by 0023) |
 | [0023](0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md) | Give Argo CD only aggregated rights, guard them with an admission policy, and derive the provider role ARN | Accepted |
 | [0024](0024-account-guardrails-and-bucket-cost-visibility.md) | Keep account guardrails in stack 10, and make Crossplane buckets visible on cost | Accepted |
-| [0025](0025-azure-resource-groups-through-crossplane-with-workload-identity.md) | Reach Azure through Crossplane with workload identity federation, starting with resource groups | Accepted |
-| [0026](0026-aws-virtual-machines-through-a-crossplane-golden-path.md) | Provide AWS virtual machines through a Crossplane golden-path API | Proposed |
-| [0027](0027-azure-virtual-machines-through-a-crossplane-golden-path.md) | Provide Azure virtual machines through a Crossplane golden-path API | Proposed |
+| [0025](0025-azure-resource-groups-through-crossplane-with-workload-identity.md) | Reach Azure through Crossplane with workload identity federation, starting with resource groups | Accepted (amended by 0030) |
+| [0026](0026-aws-virtual-machines-through-a-crossplane-golden-path.md) | Provide AWS virtual machines through a Crossplane golden-path API | Proposed (amended by 0030) |
+| [0027](0027-azure-virtual-machines-through-a-crossplane-golden-path.md) | Provide Azure virtual machines through a Crossplane golden-path API | Proposed (amended by 0030) |
 | [0028](0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md) | Adopt AWS golden-path VMs after a rebuild by looking up their IDs by tag at gitops-up | Accepted |
 | [0029](0029-request-every-golden-path-resource-through-a-team-request-api.md) | Request every golden-path resource through a team request API | Accepted |
+| [0030](0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md) | Number stacks in bands, and give Crossplane one stack per cloud | Accepted |

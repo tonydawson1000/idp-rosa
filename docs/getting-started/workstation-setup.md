@@ -328,7 +328,7 @@ private file outside the repo, and load it into every new shell before running `
     ```
 
     `AWS_REGION` is for the `rosa` CLI; Terraform takes its region from `config/account.yaml`.
-    `ARM_SUBSCRIPTION_ID` is the Azure subscription ([Azure identity up](../runbooks/azure-identity-up.md)).
+    `ARM_SUBSCRIPTION_ID` is the Azure subscription ([Crossplane Azure up](../runbooks/crossplane-azure-up.md)).
 
 2. Load it into each new shell (a new terminal tab or window starts without it):
 

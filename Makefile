@@ -4,11 +4,12 @@
 ENV   ?= sandbox
 STACK ?=
 
-FOUNDATION_STACKS := 10-account-roles 20-network 30-cluster-iam
-AZURE_STACKS      := 35-azure-identity # ADR-0025: applied on its own, needs az login (not in foundation-up)
-VM_STACKS         := 36-aws-vm 37-azure-vm # ADR-0026/0027: VM golden path identities, applied on their own (37 needs az login)
-CLUSTER_STACK     := 40-cluster
-ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(AZURE_STACKS) $(VM_STACKS) $(CLUSTER_STACK)
+# Stack bands (ADR-0030): 00 the state bucket; 010-099 account and cluster foundations; 100-199 target environments
+# (one stack per place the IDP deploys into); 200-499 reserved for platform services; 500-599 clusters (daily).
+FOUNDATION_STACKS := 010-account-roles 020-network 030-cluster-iam
+TARGET_STACKS     := 100-crossplane-aws 110-crossplane-azure # ADR-0030: Crossplane's identity per cloud, applied on their own (110 needs az login)
+CLUSTER_STACK     := 500-cluster
+ALL_STACKS        := 00-bootstrap $(FOUNDATION_STACKS) $(TARGET_STACKS) $(CLUSTER_STACK)
 
 TF := scripts/tf.sh
 
@@ -65,7 +66,7 @@ cluster-down: ## Destroy ONLY the ROSA cluster; foundations stay (end of day)
 sandbox-up: ## Start of day in one command: sign-ins, preflight, cluster-up, gitops-up, summary (sandbox only)
 	@scripts/sandbox.sh up
 
-sandbox-down: ## End of day in one command: cluster-down (stack 40 only), cost-check, summary (sandbox only)
+sandbox-down: ## End of day in one command: cluster-down (stack 500 only), cost-check, summary (sandbox only)
 	@scripts/sandbox.sh down
 
 cluster-login: ## Log in to the env's cluster as cluster-admin; prints the KUBECONFIG to export
@@ -112,7 +113,8 @@ git-host-settings: ## Show the git host's merge settings + main protection (APPL
 fmt: ## terraform fmt all stacks
 	@terraform fmt -recursive stacks
 
-validate: ## terraform validate all stacks (no backend, no credentials needed)
+validate: ## terraform validate all stacks, and check stack boundaries (no backend, no credentials needed)
+	@scripts/check-stack-boundaries.sh
 	@set -e; for s in $(ALL_STACKS); do \
 	  terraform -chdir=stacks/$$s init -backend=false -input=false >/dev/null && \
 	  terraform -chdir=stacks/$$s validate -no-color | sed "s|^|$$s: |"; done

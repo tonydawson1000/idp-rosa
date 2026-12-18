@@ -49,7 +49,7 @@ The AWS account also holds the Black Belt-built cluster **`rosa-demo1`** and its
 4. **Compare with the reference.** When useful, contrast our Terraform design with how `rosa-demo1` was built
    (`rosa describe cluster -c rosa-demo1`, its machine pools, roles, OIDC config), and explain any deliberate differences.
 5. **Think cost and blast radius.** Flag anything that adds standing cost (NAT, EIPs, extra AZs, larger nodes) or that
-   touches persistent layers (stacks 00–30) rather than the daily-cycled `40-cluster`.
+   touches persistent layers (everything below the 500 band) rather than the daily-cycled `500-cluster`.
 
 ## Output
 

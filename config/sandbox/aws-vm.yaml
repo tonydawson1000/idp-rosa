@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schema/aws-vm.schema.json
 #
-# The AWS virtual machine golden path for the "sandbox" environment (ADR-0026). Read by stack 36-aws-vm (the provider
+# The AWS virtual machine golden path for the "sandbox" environment (ADR-0026). Read by stack 100-crossplane-aws (the provider
 # roles, their limits and the VM instance role) and by `make gitops-up` (role ARNs and the idp-aws-vm
 # EnvironmentConfig). The API and its template live in the idp-gitops repository; IAM refuses anything not listed here.
 

@@ -1,6 +1,6 @@
 ---
 name: cluster-up
-description: Start-of-day creation of the ROSA HCP cluster (stack 40-cluster) with preflight, plan review, explicit approval, apply and login verification. Only when the user explicitly asks to bring the cluster up.
+description: Start-of-day creation of the ROSA HCP cluster (stack 500-cluster) with preflight, plan review, explicit approval, apply and login verification. Only when the user explicitly asks to bring the cluster up.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ Follows `docs/runbooks/cluster-up.md`. ENV defaults to `sandbox`; use the env th
 
 1. **Preflight:** run the `rosa-preflight` checks (`make preflight ENV=<env>`). Stop on any FAIL and report.
 2. **Plan:** `make cluster-plan ENV=<env>`. Summarise for the user: resources to add/change/destroy, cluster name,
-   OpenShift version, machine type × replicas. Flag anything unexpected, especially any destroy outside `40-cluster`
+   OpenShift version, machine type × replicas. Flag anything unexpected, especially any destroy outside `500-cluster`
    or anything touching `ManagedOpenShift*`.
 3. **Approval:** ask the user to confirm. Proceed only on an explicit yes in this conversation.
 4. **Apply:** `make cluster-up ENV=<env>`. Terraform prompts for `yes`, so tell the user to approve it in the

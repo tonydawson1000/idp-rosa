@@ -25,7 +25,7 @@ Every stack has the same files:
 - Lower layers are read through `terraform_remote_state` with keys `<project>/<env|account>/<stack>/terraform.tfstate`
   (must match `scripts/tf.sh`).
 - The RHCS provider block is empty: auth is `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` from the environment.
-- Anything in `40-cluster` must tolerate destroy/recreate every day (no deletion protection, zero-day secret recovery windows).
+- Anything in `500-cluster` must tolerate destroy/recreate every day (no deletion protection, zero-day secret recovery windows).
 - New stack? Use the `add-stack` skill: it updates `scripts/tf.sh` scope rules, the Makefile, mkdocs nav and docs.
 
 ## Security scanning

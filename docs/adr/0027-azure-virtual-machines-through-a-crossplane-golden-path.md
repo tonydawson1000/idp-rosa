@@ -1,6 +1,6 @@
 # 0027 Provide Azure virtual machines through a Crossplane golden-path API
 
-- **Status:** Proposed
+- **Status:** Proposed; stack 37 merged into 110-crossplane-azure by [0030](0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md)
 - **Date:** 2026-12-11
 - **Deciders:** platform engineering
 

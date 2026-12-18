@@ -16,13 +16,13 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | `state.bucket_prefix` | 00, tf.sh | State bucket is `<prefix>-<aws-account-id>` |
 | `state.noncurrent_version_retention_days` | 00 | How long old state versions are kept |
 | `state.access_log_retention_days` | 00 | How long state-bucket access logs are kept (in `<bucket>-access-logs`) |
-| `account_roles.prefix` | 10 | Prefix for HCP account roles. Must not be `ManagedOpenShift` |
-| `budget.monthly_limit_usd` | 10 | Account-wide monthly budget (USD) ([ADR-0017](adr/0017-budget-alerting.md)) |
-| `budget.alert_thresholds_percent` | 10 | Percentages of the budget, on **actual** spend, that trigger an email |
-| `budget.forecast_alert_percent` | 10 | Email when the month-end **forecast** exceeds this percentage (`null` disables it) |
-| `budget.include_credits` | 10 | `false` (default) measures gross usage before credits and refunds, so credits can't hide real spend |
-| `guardrails.s3_block_public_access` | 10 | Account-wide S3 Block Public Access, all four settings. Affects every bucket in the account: check first. `false` (or destroying stack 10) removes it from the account ([ADR-0024](adr/0024-account-guardrails-and-bucket-cost-visibility.md)) |
-| `guardrails.access_analyzer` | 10 | IAM Access Analyzer, external-access type (free), in `region`: reports anything shared outside the account |
+| `account_roles.prefix` | 010 | Prefix for HCP account roles. Must not be `ManagedOpenShift` |
+| `budget.monthly_limit_usd` | 010 | Account-wide monthly budget (USD) ([ADR-0017](adr/0017-budget-alerting.md)) |
+| `budget.alert_thresholds_percent` | 010 | Percentages of the budget, on **actual** spend, that trigger an email |
+| `budget.forecast_alert_percent` | 010 | Email when the month-end **forecast** exceeds this percentage (`null` disables it) |
+| `budget.include_credits` | 010 | `false` (default) measures gross usage before credits and refunds, so credits can't hide real spend |
+| `guardrails.s3_block_public_access` | 010 | Account-wide S3 Block Public Access, all four settings. Affects every bucket in the account: check first. `false` (or destroying stack 010) removes it from the account ([ADR-0024](adr/0024-account-guardrails-and-bucket-cost-visibility.md)) |
+| `guardrails.access_analyzer` | 010 | IAM Access Analyzer, external-access type (free), in `region`: reports anything shared outside the account |
 | `tags.*` | all | Default tags on every AWS resource. `owner` and `cost-center` are required |
 
 ## `config/<env>/network.yaml`
@@ -44,25 +44,25 @@ Values marked `# REQUIRED` in the files must be set before the stack that uses t
 | Key | Stack | Meaning |
 |---|---|---|
 | `cluster_name` | 30, 40 | ROSA cluster name |
-| `openshift_version` | 40 | Exact version; list with `rosa list versions --hosted-cp` |
-| `channel_group` | 40 | `stable`, `fast`, `candidate` or `eus` |
+| `openshift_version` | 500 | Exact version; list with `rosa list versions --hosted-cp` |
+| `channel_group` | 500 | `stable`, `fast`, `candidate` or `eus` |
 | `operator_roles.prefix` | 30, 40 | Prefix for this cluster's operator roles |
-| `networking.pod_cidr` | 40 | Pod CIDR, unique per cluster from the [address plan](adr/0015-network-address-plan.md). Required; fixed at install |
-| `networking.service_cidr` | 40 | Service CIDR, unique per cluster from the address plan. Required; fixed at install |
-| `networking.host_prefix` | 40 | Per-node pod subnet size, integer 23 to 26 (`23` gives each node a `/23`) |
-| `compute.machine_type` | 40 | Worker instance type for the default pool; list with `rosa list instance-types --hosted-cp`. See [ADR-0016](adr/0016-cluster-sizing-and-cost.md) |
-| `compute.replicas` | 40 | Worker count for the default machine pool (minimum 2) |
-| `compute.disk_size_gib` | 40 | Root disk of the default pool in GiB (integer, schema minimum 75). The schema minimum is conservative; the real HCP minimum is unverified (ADR-0016). Treat as install-time |
-| `machine_pools` | 40 | List of extra autoscaling pools; `[]` for none (required key) |
-| `machine_pools[].name` | 40 | Pool name, up to 15 characters, lower-case alphanumerics and `-`; unique |
-| `machine_pools[].machine_type` | 40 | Instance type for the pool |
-| `machine_pools[].min_replicas` / `max_replicas` | 40 | Autoscaling bounds; `0 <= min <= max`, `max >= 1` |
-| `machine_pools[].taints` | 40 | Optional list of `{key, value, effect}`; effect is `NoSchedule`, `PreferNoSchedule` or `NoExecute` |
-| `machine_pools[].labels` | 40 | Optional map of node labels |
-| `machine_pools[].spot` | 40 | Optional; `true` uses Spot instances (default `false`) |
-| `admin.create` | 40 | Create an htpasswd `cluster-admin` user |
-| `admin.username` | 40 | Its username |
-| `tags` | 40 | Extra tags (e.g. `ttl: daily`) |
+| `networking.pod_cidr` | 500 | Pod CIDR, unique per cluster from the [address plan](adr/0015-network-address-plan.md). Required; fixed at install |
+| `networking.service_cidr` | 500 | Service CIDR, unique per cluster from the address plan. Required; fixed at install |
+| `networking.host_prefix` | 500 | Per-node pod subnet size, integer 23 to 26 (`23` gives each node a `/23`) |
+| `compute.machine_type` | 500 | Worker instance type for the default pool; list with `rosa list instance-types --hosted-cp`. See [ADR-0016](adr/0016-cluster-sizing-and-cost.md) |
+| `compute.replicas` | 500 | Worker count for the default machine pool (minimum 2) |
+| `compute.disk_size_gib` | 500 | Root disk of the default pool in GiB (integer, schema minimum 75). The schema minimum is conservative; the real HCP minimum is unverified (ADR-0016). Treat as install-time |
+| `machine_pools` | 500 | List of extra autoscaling pools; `[]` for none (required key) |
+| `machine_pools[].name` | 500 | Pool name, up to 15 characters, lower-case alphanumerics and `-`; unique |
+| `machine_pools[].machine_type` | 500 | Instance type for the pool |
+| `machine_pools[].min_replicas` / `max_replicas` | 500 | Autoscaling bounds; `0 <= min <= max`, `max >= 1` |
+| `machine_pools[].taints` | 500 | Optional list of `{key, value, effect}`; effect is `NoSchedule`, `PreferNoSchedule` or `NoExecute` |
+| `machine_pools[].labels` | 500 | Optional map of node labels |
+| `machine_pools[].spot` | 500 | Optional; `true` uses Spot instances (default `false`) |
+| `admin.create` | 500 | Create an htpasswd `cluster-admin` user |
+| `admin.username` | 500 | Its username |
+| `tags` | 500 | Extra tags (e.g. `ttl: daily`) |
 
 ## `config/<env>/gitops.yaml`
 
@@ -82,19 +82,19 @@ reaches the cluster only when `bootstrap.revision` moves.
 
 Crossplane's AWS identity ([ADR-0022](adr/0022-crossplane-install-provider-and-aws-identity.md),
 [ADR-0023](adr/0023-argocd-aggregated-rights-admission-guardrail-and-derived-role-arn.md)). Optional: an environment
-without this file gets no Crossplane role. Read by stack 30 and by `make gitops-up`.
+without this file gets no Crossplane role. Read by stack 100 and by `make gitops-up`.
 
 | Key | Used by | Meaning |
 |---|---|---|
 | `role_name` | 30, gitops-up | IAM role the S3 provider assumes through the cluster's OIDC provider. `gitops-up` builds its ARN from the logged-in account, so no account id is stored |
-| `bucket_prefix` | 30 | Every Crossplane bucket name starts with `<bucket_prefix>-`; the role can reach no other bucket. Must start with `mlz-idp-` and must not overlap `state.bucket_prefix`. No environment's prefix may be a prefix of another's; the role is also limited to buckets in this account |
+| `bucket_prefix` | 030 | Every Crossplane bucket name starts with `<bucket_prefix>-`; the role can reach no other bucket. Must start with `mlz-idp-` and must not overlap `state.bucket_prefix`. No environment's prefix may be a prefix of another's; the role is also limited to buckets in this account |
 | `provider.namespace` | 30, gitops-up | Namespace Crossplane runs in (`crossplane-system`) |
 | `provider.service_account` | 30, gitops-up | The S3 provider's fixed service account; the role trusts exactly this one. Must match the provider's `DeploymentRuntimeConfig` in `idp-gitops` |
 
 ## `config/<env>/azure.yaml`
 
 Crossplane's Azure identity ([ADR-0025](adr/0025-azure-resource-groups-through-crossplane-with-workload-identity.md)).
-Read by stack 35 and by `make gitops-up`. Subscription and tenant IDs are never stored here.
+Read by stack 110 and by `make gitops-up`. Subscription and tenant IDs are never stored here.
 
 | Key | Used by | Meaning |
 |---|---|---|
@@ -110,7 +110,7 @@ Read by stack 35 and by `make gitops-up`. Subscription and tenant IDs are never 
 ## `config/<env>/aws-vm.yaml`
 
 The AWS virtual machine golden path ([ADR-0026](adr/0026-aws-virtual-machines-through-a-crossplane-golden-path.md)).
-Read by stack 36 and by `make gitops-up`. The API and its template are in the `idp-gitops` repository; IAM refuses
+Read by stack 100 and by `make gitops-up`. The API and its template are in the `idp-gitops` repository; IAM refuses
 any size, image or disk the file doesn't allow.
 
 | Key | Used by | Meaning |
@@ -128,7 +128,7 @@ any size, image or disk the file doesn't allow.
 ## `config/<env>/azure-vm.yaml`
 
 The Azure virtual machine golden path ([ADR-0027](adr/0027-azure-virtual-machines-through-a-crossplane-golden-path.md)).
-Read by stack 37 and by `make gitops-up`. The subscription, region and identity resource group come from
+Read by stack 110 and by `make gitops-up`. The subscription, region and identity resource group come from
 `config/<env>/azure.yaml`. Azure Policy refuses any size, image or disk the file doesn't allow.
 
 | Key | Used by | Meaning |
@@ -151,12 +151,12 @@ Read by stack 37 and by `make gitops-up`. The subscription, region and identity 
 |---|---|
 | `AWS_PROFILE` | AWS credentials for Terraform and the AWS CLI |
 | `RHCS_CLIENT_ID` / `RHCS_CLIENT_SECRET` | Red Hat service account for the RHCS Terraform provider |
-| `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git: treat the repo as readable by anyone. Needed for `10-account-roles` |
-| `ARM_SUBSCRIPTION_ID` | The Azure subscription for stacks 35 and 37 and `gitops-up` (ADR-0025). Sign in with `az login`; the name of the subscription must match `subscription_name` in `config/<env>/azure.yaml` |
+| `TF_VAR_budget_alert_emails` | Budget alert recipients as a JSON list, e.g. `'["team@example.com"]'`. Kept out of git: treat the repo as readable by anyone. Needed for `010-account-roles` |
+| `ARM_SUBSCRIPTION_ID` | The Azure subscription for stack 110 and `gitops-up` (ADR-0025). Sign in with `az login`; the name of the subscription must match `subscription_name` in `config/<env>/azure.yaml` |
 
 ## Network guards
 
-Stack 40 fails at plan (`terraform_data.config_guard`) if the pod, service and machine (VPC) CIDRs overlap each
+Stack 500 fails at plan (`terraform_data.config_guard`) if the pod, service and machine (VPC) CIDRs overlap each
 other, or overlap `10.0.0.0/16` (rosa-demo1), `172.30.0.0/16` and `10.128.0.0/14` (ROSA defaults), `100.64.0.0/16`,
 `100.88.0.0/16`, `169.254.0.0/17` or contain `172.20.0.1`. It also checks machine pool bounds, unique pool names
 and `compute.replicas >= 2`.
