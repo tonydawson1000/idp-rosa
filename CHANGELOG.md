@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **chore(repo):** retire rosa-demo1 references and set the budget for the sandbox
 - **feat(repo)!:** number stacks in bands and give crossplane one stack per cloud
 - **chore(config):** move the sandbox gitops pin to the team request apis
 - **feat(scripts):** give the team request apis their platform settings in gitops-up
