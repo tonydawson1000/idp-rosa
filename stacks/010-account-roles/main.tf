@@ -1,5 +1,5 @@
 # ROSA HCP account-wide IAM roles (Installer, Support, Worker) under our own prefix.
-# Coexists with the pre-existing ManagedOpenShift-* roles; see ADR-0007.
+# Never ManagedOpenShift-*: the rosa CLI's default prefix, which the account's OCM role uses (ADR-0031).
 module "account_roles" {
   source  = "terraform-redhat/rosa-hcp/rhcs//modules/account-iam-resources"
   version = "1.7.7"

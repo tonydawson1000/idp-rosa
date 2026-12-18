@@ -17,7 +17,7 @@ AWS icon. To change it, edit the script and run `make diagrams` (see [Updating t
 | Dark line | Provisioning: Terraform drives Red Hat (through the RHCS service account) and AWS |
 | Dotted grey line | Cluster traffic: ingress load balancer → workers, workers → NAT gateway → internet |
 | Blue line | Developers reaching Developer Hub on the `platform` cluster |
-| Grey dashed box | Not part of a cluster VPC: flow logs, a possible future Transit Gateway, and the pre-existing `rosa-demo1` |
+| Grey dashed box | Not part of a cluster VPC: flow logs and a possible future Transit Gateway |
 
 ## What we want
 
@@ -50,8 +50,9 @@ Common to all three:
 | `030-cluster-iam` | operator roles `idp-<env>-*`, managed OIDC config, Crossplane S3 provider role | per environment |
 | `500-cluster` | hosted control plane, machine pools, admin password in Secrets Manager | per environment |
 
-The pre-existing `rosa-demo1` cluster, its `rosa-vpc` (`10.0.0.0/16`) and the `ManagedOpenShift-*` roles stay
-in the account untouched ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md)).
+The OCM role `ManagedOpenShift-OCM-Role-*`, which links the account to Red Hat, stays in the account untouched
+([ADR-0031](../adr/0031-own-the-whole-aws-account-except-the-ocm-role.md)). `10.0.0.0/16`, the ROSA CLI's default
+machine CIDR, stays out of the address plan ([ADR-0015](../adr/0015-network-address-plan.md)).
 
 ## Where we are today
 

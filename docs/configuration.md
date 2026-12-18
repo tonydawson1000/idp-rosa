@@ -157,7 +157,7 @@ Read by stack 110 and by `make gitops-up`. The subscription, region and identity
 ## Network guards
 
 Stack 500 fails at plan (`terraform_data.config_guard`) if the pod, service and machine (VPC) CIDRs overlap each
-other, or overlap `10.0.0.0/16` (rosa-demo1), `172.30.0.0/16` and `10.128.0.0/14` (ROSA defaults), `100.64.0.0/16`,
+other, or overlap `10.0.0.0/16` (the ROSA CLI's default machine CIDR), `172.30.0.0/16` and `10.128.0.0/14` (ROSA defaults), `100.64.0.0/16`,
 `100.88.0.0/16`, `169.254.0.0/17` or contain `172.20.0.1`. It also checks machine pool bounds, unique pool names
 and `compute.replicas >= 2`.
 

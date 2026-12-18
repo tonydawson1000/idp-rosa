@@ -55,7 +55,7 @@ ROSA needs far more EC2 vCPU quota than a new account's default. The existing ac
 **Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances** raised from 5 to 100.
 
 !!! important
-    Quotas are **per region**. If the existing cluster's quota was raised in a different region,
+    Quotas are **per region**. If a quota was raised in a different region,
     `eu-west-2` may still be at the default.
 
 ```bash

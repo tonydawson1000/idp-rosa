@@ -54,7 +54,7 @@
       "properties": {
         "prefix": {
           "type": "string",
-          "description": "Must not start with ManagedOpenShift (reserved for the pre-existing CLI-built ROSA setup).",
+          "description": "Must not start with ManagedOpenShift (the rosa CLI's default prefix, used by the account's OCM role, ADR-0031).",
           "pattern": "^(?![Mm]anaged[Oo]pen[Ss]hift)[a-z][a-z0-9-]{1,31}$"
         }
       }

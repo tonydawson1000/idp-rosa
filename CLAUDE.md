@@ -43,8 +43,8 @@ Credentials and private values come from the environment only: `AWS_PROFILE`, `R
 - **Never run apply/destroy (or `make *-up|*-down|apply|destroy` including `gitops-up|gitops-down`, `rosa create|delete|edit`) unless the user
   explicitly asks in this conversation.** Show the plan summary first. Don't use `AUTO_APPROVE=1` interactively.
   Exception, the daily sandbox: when the user says "cluster up" run `make sandbox-up`; "tear down" or "destroy" the cluster, run `make sandbox-down` (both in the background, then report the summary). They auto-approve stack 500 only.
-- **Never touch the pre-existing ROSA cluster or anything prefixed `ManagedOpenShift`** (ADR-0007).
-  Our account roles use prefix `idp`.
+- **Never touch anything prefixed `ManagedOpenShift`**, above all the OCM role `ManagedOpenShift-OCM-Role-*`: it links this
+  AWS account to the Red Hat organisation (ADR-0031). Our account roles use prefix `idp`.
 - Never put secrets, account ids or credentials in git, config YAML, docs or command output summaries.
 - Never destroy `00-bootstrap`. Foundation stacks (010/020/030 and 100/110) only with explicit user instruction.
 - Values belong in `config/*.yaml`, not hard-coded in `.tf`. Changing config shape means updating the schema

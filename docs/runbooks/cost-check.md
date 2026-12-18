@@ -2,7 +2,7 @@
 
 `make cost-check` is a **read-only** inventory of billable resources in the region:
 
-- all ROSA clusters, including the pre-existing one
+- all ROSA clusters in the Red Hat organisation
 - running EC2, split into `project=idp-rosa` and everything else
 - golden-path VMs (tagged `idp:managed-by=crossplane`), with `OVERDUE` once their `ttl` date has passed
 - golden-path admin secrets, including any pending deletion (a pending one keeps its name reserved)
@@ -24,10 +24,10 @@ without them it says it skipped, and the AWS sections still run. It never prints
 
 | Section | Cluster up | After `make cluster-down` |
 |---|---|---|
-| ROSA clusters | ours plus the pre-existing one | only the pre-existing one |
+| ROSA clusters | ours | none |
 | EC2 tagged `project=idp-rosa` | the workers (`<cluster>-workers-*`) | none |
 | Golden-path VMs | one row per requested VM, `ok` until its `ttl` | unchanged: VMs aren't part of the cluster and keep running (and billing) until their request is deleted |
-| EC2 not tagged | the pre-existing cluster's workers | unchanged |
+| EC2 not tagged | none: anything here isn't ours and needs a look | none |
 | NAT gateways | one `idp-rosa` per environment VPC | unchanged (persistent `020-network`) |
 | Elastic IPs | our NAT EIP, plus the ingress load balancer's IP (`Used by: ELB net/...`) | the load balancer's IP is gone |
 | Load balancers | our ingress NLB (`Project: idp-rosa`, `Cluster: <cluster>`) | none of ours |
@@ -60,5 +60,5 @@ Check current prices on the AWS ROSA and EC2 pricing pages. Rates aren't recorde
 `010-account-roles` creates an **account-wide** monthly budget with email alerts (`config/account.yaml → budget`,
 recipients from `TF_VAR_budget_alert_emails`; see [ADR-0017](../adr/0017-budget-alerting.md)). It measures cost
 **before credits**: the account is currently credit-covered, so the invoice shows $0 while real usage is not.
-It's account-wide rather than tag-filtered because Marketplace ROSA fees carry no resource tags. It
-therefore also includes the pre-existing cluster's spend.
+It's account-wide rather than tag-filtered because Marketplace ROSA fees carry no resource tags, so anything else in
+the account counts against it too.

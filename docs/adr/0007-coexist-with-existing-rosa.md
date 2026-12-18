@@ -1,6 +1,6 @@
 # 0007 Coexist with the pre-existing ROSA setup
 
-- **Status:** Accepted
+- **Status:** Superseded by [0031](0031-own-the-whole-aws-account-except-the-ocm-role.md)
 - **Date:** 2026-11-30
 - **Deciders:** platform engineering
 

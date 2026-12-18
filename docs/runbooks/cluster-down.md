@@ -21,7 +21,7 @@ stacks, and what Crossplane created in the clouds, stay
    cluster invalidates the token anyway; this just tidies the file.
 5. `make cluster-down`. Review the destroy plan: it must list only `500-cluster` resources. Type `yes`.
 6. `make cost-check`. Expect no `idp-rosa` instances or load balancers. The NAT gateway and its EIP remain by design. A `LEFTOVER` security group is removed with [Orphan cleanup](orphan-cleanup.md) (step 3).
-7. The ROSA list at the top of the same `make cost-check` output no longer shows `idp-sandbox`. The pre-existing cluster is still listed and must be untouched.
+7. The ROSA list at the top of the same `make cost-check` output no longer shows `idp-sandbox`.
 
 ## If destroy hangs or fails
 

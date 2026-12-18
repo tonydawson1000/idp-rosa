@@ -17,15 +17,15 @@ state:
   access_log_retention_days: 90
 
 account_roles:
-  # Prefix for the ROSA HCP account roles managed by this repo. Must NOT be "ManagedOpenShift"
-  # (that prefix belongs to the pre-existing, CLI-built ROSA setup in this account).
+  # Prefix for the ROSA HCP account roles managed by this repo. Must NOT be "ManagedOpenShift": that is the rosa
+  # CLI's default prefix, and the OCM role linking this account to Red Hat uses it (ADR-0031).
   prefix: idp
 
 # Account-wide AWS Budget (ADR-0017). Alerts only; it never stops anything.
 # Alert recipients are NOT stored here (no personal data in git): set TF_VAR_budget_alert_emails in your environment,
 # e.g. export TF_VAR_budget_alert_emails='["platform-team@example.com"]'
 budget:
-  monthly_limit_usd: 1500 # rosa-demo1 (~$1,000) + sandbox AWS-side (~$155) + ~25% headroom; revisit for platform/workloads
+  monthly_limit_usd: 400 # sandbox ~$286 (ADR-0016) + ~40% headroom for golden-path VMs and buckets; revisit for platform/workloads
   alert_thresholds_percent: [50, 80, 100] # on actual spend
   forecast_alert_percent: 100 # warn when month-end forecast exceeds this % of the limit
   # false = measure gross usage BEFORE credits. The account is currently fully credit-covered, so a
@@ -33,7 +33,7 @@ budget:
   include_credits: false
 
 # Account-wide guardrails, applied by stack 010-account-roles (ADR-0024). They affect every bucket and role in the
-# account, including the pre-existing ROSA setup: check before turning one on.
+# account, including anything this repo didn't create: check before turning one on.
 guardrails:
   # S3 Block Public Access for the whole account: no bucket can be made public, whatever its own settings.
   # Setting it to false (or destroying stack 010) removes it from the account; it doesn't just stop managing it.

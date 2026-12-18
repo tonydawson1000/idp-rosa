@@ -6,7 +6,7 @@
 name: idp-sandbox
 # Allocated from the address plan in ADR-0015 (docs/adr/0015-network-address-plan.md): sandbox is cluster
 # index 1. The VPC CIDR is also the cluster machine CIDR and cannot change after creation.
-# Never use 10.0.0.0/16 (rosa-vpc / rosa-demo1, ADR-0007).
+# Never use 10.0.0.0/16: the ROSA CLI's default machine CIDR (ADR-0015).
 vpc_cidr: 10.67.0.0/20
 
 # One AZ keeps the sandbox cheap (one NAT gateway, single-AZ workers).

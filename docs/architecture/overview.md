@@ -58,10 +58,14 @@ reads the outputs of the layers beneath it with `terraform_remote_state`; `make 
 - Address ranges come from the [network address plan](../adr/0015-network-address-plan.md); the sandbox VPC is `10.67.0.0/20`.
 - The cluster is **public** (API + default ingress reachable from the internet), per the phase-1 decision.
 
-## Coexistence
+## What else is in the account
 
-The account also holds a pre-existing ROSA cluster built with the ROSA CLI and its `ManagedOpenShift-*`
-roles. This repo never reads or changes those ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md)).
+The AWS account holds only what this repo builds, plus three things it never changes
+([ADR-0031](../adr/0031-own-the-whole-aws-account-except-the-ocm-role.md)):
+
+- the OCM role `ManagedOpenShift-OCM-Role-*`, which links the account to the Red Hat organisation;
+- what the AWS organisation runs: Control Tower, single sign-on and the partner's roles;
+- AWS's own service-linked roles and default VPCs.
 
 ## Multi-cluster direction (phase 3)
 

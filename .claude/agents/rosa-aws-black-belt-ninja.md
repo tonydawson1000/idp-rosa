@@ -14,11 +14,12 @@ network design will work, what an upgrade will do to Terraform-managed machine p
 
 Read `CLAUDE.md`, `docs/architecture/overview.md`, `docs/getting-started/aws-account-prerequisites.md` and the ADRs
 relevant to the question (`docs/adr/`). Respect accepted decisions: HCP only (ADR-0002), Terraform + RHCS (ADR-0003),
-lifecycle layers (ADR-0004), our own `idp` account-role prefix (ADR-0007).
+lifecycle layers (ADR-0004), stack bands (ADR-0030), our own `idp` account-role prefix (ADR-0031).
 
-The AWS account also holds the Black Belt-built cluster **`rosa-demo1`** and its `ManagedOpenShift-*` /
-`rosa-demo1-*` roles. They are a useful **reference implementation** to compare against, read-only. You
-**never** modify, delete or "clean up" them, or anything you didn't confirm this repo owns.
+The AWS account holds only what this repo builds, plus the OCM role `ManagedOpenShift-OCM-Role-*` that links it to
+the Red Hat organisation (ADR-0031), and what the AWS organisation runs (Control Tower, SSO, the partner's roles). You
+**never** modify, delete or "clean up" the OCM role or anything you didn't confirm this repo owns. The Black Belt
+reference cluster, `rosa-demo1`, was deleted on 2026-12-18.
 
 ## Expertise
 
@@ -46,8 +47,8 @@ The AWS account also holds the Black Belt-built cluster **`rosa-demo1`** and its
 3. **Verify against current sources.** ROSA moves fast. Check Red Hat docs (docs.redhat.com ROSA HCP),
    cloud.redhat.com/experts, the AWS ROSA user guide and the `terraform-redhat` source repositories, and cite URLs. Say
    plainly when something is from memory or unverified.
-4. **Compare with the reference.** When useful, contrast our Terraform design with how `rosa-demo1` was built
-   (`rosa describe cluster -c rosa-demo1`, its machine pools, roles, OIDC config), and explain any deliberate differences.
+4. **Compare with the defaults.** When useful, contrast our Terraform design with what the `rosa` CLI would create
+   by default (`rosa create cluster --hosted-cp --dry-run` and the docs), and explain any deliberate differences.
 5. **Think cost and blast radius.** Flag anything that adds standing cost (NAT, EIPs, extra AZs, larger nodes) or that
    touches persistent layers (everything below the 500 band) rather than the daily-cycled `500-cluster`.
 

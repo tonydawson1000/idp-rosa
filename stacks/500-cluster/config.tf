@@ -36,10 +36,10 @@ locals {
     }
   }
 
-  # Ranges the cluster networks must never overlap: rosa-demo1's VPC (ADR-0007), the ROSA/OVN defaults,
-  # and addresses ROSA or OVN-Kubernetes reserve (ADR-0015).
+  # Ranges the cluster networks must never overlap: the ROSA CLI's default machine CIDR (anything built with the CLI's
+  # defaults lands there), the ROSA/OVN defaults, and addresses ROSA or OVN-Kubernetes reserve (ADR-0015, ADR-0031).
   reserved_cidrs = [
-    "10.0.0.0/16",    # rosa-vpc / rosa-demo1
+    "10.0.0.0/16",    # ROSA CLI default machine CIDR
     "172.30.0.0/16",  # default service CIDR
     "10.128.0.0/14",  # default pod CIDR
     "172.20.0.1/32",  # reserved (in-cluster DNS / OVN)
@@ -95,7 +95,7 @@ resource "terraform_data" "config_guard" {
     }
     precondition {
       condition     = length(local.cidr_reserved_overlaps) == 0
-      error_message = "config/${var.env}/cluster.yaml networking / network.yaml vpc_cidr overlap a reserved range (rosa-demo1, ROSA defaults, OVN): ${join(", ", local.cidr_reserved_overlaps)}. See ADR-0015."
+      error_message = "config/${var.env}/cluster.yaml networking / network.yaml vpc_cidr overlap a reserved range (ROSA CLI and ROSA defaults, OVN): ${join(", ", local.cidr_reserved_overlaps)}. See ADR-0015."
     }
     precondition {
       condition     = local.cluster.compute.replicas >= 2

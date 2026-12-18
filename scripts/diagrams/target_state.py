@@ -5,7 +5,7 @@ every AWS service, resource and group, including "Red Hat OpenShift Service on A
 on first run, checked against its SHA-256 and cached in .cache/aws-icons/ (git-ignored): AWS's icon terms allow
 using the icons in diagrams, not redistributing them, so the icons themselves are never committed.
 
-Sources of truth: ADR-0015 (network plan), ADR-0016 (sizing), ADR-0004 (layers), ADR-0007 (coexistence).
+Sources of truth: ADR-0015 (network plan), ADR-0016 (sizing), ADR-0004 (layers), ADR-0030 (stack bands).
 Regenerate with `make diagrams` (macOS, Linux, Windows via WSL2); see docs/architecture/target-state.md.
 No account ids, emails or secrets belong in this file.
 """
@@ -163,7 +163,7 @@ with Diagram(
         ocm >> Edge(**PROVISION) >> control_planes
 
     with Cluster(group("g_account", "AWS account (Control Tower member)"), graph_attr=ACCOUNT):
-        with Cluster("account-wide: stacks 00, 10 and 30", graph_attr=SHARED):
+        with Cluster("account-wide: stacks 00, 010 and 030", graph_attr=SHARED):
             roles = node("role", "account roles idp-HCP-ROSA-*\noperator roles idp-<env>-*")
             state = node("bucket", "Terraform state\n+ access-log buckets")
             budget = node("budgets", "AWS Budget\nalerts 50/80/100%")
@@ -193,8 +193,7 @@ with Diagram(
             with Cluster("not in a cluster VPC", graph_attr=GREY):
                 flowlogs = node("flowlogs", "VPC flow logs (all VPCs)\nCloudWatch, 7 days")
                 tgw = node("tgw", "future: Transit Gateway\n10.64.240.0/20")
-                demo = node("rosa", "rosa-demo1, never touched\nrosa-vpc 10.0.0.0/16")
-                flowlogs >> Edge(style="invis") >> tgw >> Edge(style="invis") >> demo
+                flowlogs >> Edge(style="invis") >> tgw
 
     developers = node("users", "developers")
 

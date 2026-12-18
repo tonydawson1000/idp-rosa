@@ -49,7 +49,7 @@ resource "terraform_data" "config_guard" {
     }
     precondition {
       condition     = !startswith(lower(local.account.account_roles.prefix), "managedopenshift")
-      error_message = "config/account.yaml: account_roles.prefix must not collide with the pre-existing ManagedOpenShift roles (ADR-0007)."
+      error_message = "config/account.yaml: account_roles.prefix must not start with ManagedOpenShift, the rosa CLI's default prefix, which the account's OCM role uses (ADR-0031)."
     }
   }
 }
