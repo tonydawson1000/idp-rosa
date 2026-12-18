@@ -36,11 +36,11 @@ Suspect anything in the sandbox VPC when `make output STACK=500-cluster` shows n
     It is all or nothing: it deletes only when **every** group whose cluster is gone is `LEFTOVER`. If any one fails
     a check (for example it still has a network interface), or `rosa` can't say which clusters exist, it deletes
     nothing and names the group to look at. The groups of a live cluster are left alone. Groups without our tag
-    (the pre-existing cluster, `ManagedOpenShift`) are never considered.
+    (anything this repo didn't create, `ManagedOpenShift`) are never considered.
 
     **What is lost:** nothing in use; each group only served a deleted cluster's endpoint. If AWS answers
     `DependencyViolation`, something still references the group: stop and investigate rather than forcing it.
 4. **Re-sync state:** `make plan STACK=<stack>` and import or remove until the plan is clean.
 
 !!! danger
-    Never delete anything tagged with, or named after, the pre-existing cluster or `ManagedOpenShift`.
+    Never delete anything this repo didn't create, or anything named `ManagedOpenShift*`.

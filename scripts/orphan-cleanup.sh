@@ -3,7 +3,7 @@
 # Dry run unless CONFIRM_ORPHAN_CLEANUP=yes. All or nothing: it deletes only when EVERY candidate (each of our
 # tagged groups whose cluster is gone) is classified LEFTOVER by scripts/lib/leftover-sgs.sh; if any candidate fails
 # a check, or Red Hat can't be asked which clusters exist, it deletes nothing. Groups of live clusters are left alone.
-# Never touches anything without our project tag (so never the pre-existing cluster or ManagedOpenShift).
+# Never touches anything without our project tag (so never ManagedOpenShift or anything else we did not create).
 # Usage: scripts/orphan-cleanup.sh
 set -uo pipefail
 

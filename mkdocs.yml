@@ -66,6 +66,7 @@ nav:
       - "0028 AWS VM adoption after a rebuild": adr/0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md
       - "0029 Every resource is a team request": adr/0029-request-every-golden-path-resource-through-a-team-request-api.md
       - "0030 Stack bands, one Crossplane stack per cloud": adr/0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md
+      - "0031 Own the account except the OCM role": adr/0031-own-the-whole-aws-account-except-the-ocm-role.md
   - Reference (generated):
       - 00-bootstrap: reference/00-bootstrap.md
       - 010-account-roles: reference/010-account-roles.md

@@ -8,7 +8,7 @@
 cluster_name: idp-sandbox
 
 # Find valid versions with: rosa list versions --hosted-cp
-# Starts on the same version as the rosa-demo1 reference cluster, one patch behind the stable default,
+# Started one patch behind the stable default,
 # so a Terraform-driven upgrade can be rehearsed here (ADR-0016).
 openshift_version: "4.22.20"
 channel_group: stable

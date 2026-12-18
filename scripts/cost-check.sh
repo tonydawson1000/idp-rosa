@@ -14,7 +14,7 @@ REGION="$(awk '$1 == "region:" { print $2; exit }' "$ROOT/config/account.yaml")"
 PROJECT="$(awk '$1 == "project:" { print $2; exit }' "$ROOT/config/account.yaml")"
 AWS=(aws --region "$REGION" --output table)
 
-echo "== ROSA clusters (all, incl. pre-existing)"
+echo "== ROSA clusters (all in the Red Hat organisation)"
 # rosa needs the region explicitly; without it, it fails and looks like a login problem.
 LIVE_IDS=""  # ids of clusters Red Hat still knows about
 ROSA_OK=0    # 1 once rosa answered (LIVE_IDS is then trustworthy, even if empty)
@@ -82,7 +82,7 @@ echo "== Detached network interfaces (free, but they block VPC and security grou
   --query 'NetworkInterfaces[].{Id:NetworkInterfaceId,Vpc:VpcId,Description:Description}'
 
 echo
-echo "== EC2 instances NOT tagged project=$PROJECT, running or stopped (pre-existing cluster or orphans)"
+echo "== EC2 instances NOT tagged project=$PROJECT, running or stopped (not ours, or orphans)"
 "${AWS[@]}" ec2 describe-instances \
   --filters "Name=instance-state-name,Values=running,pending,stopping,stopped" \
   --query "Reservations[].Instances[?!(Tags[?Key=='project' && Value=='$PROJECT'])][].{Id:InstanceId,Type:InstanceType,Name:Tags[?Key=='Name']|[0].Value}"

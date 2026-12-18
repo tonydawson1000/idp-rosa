@@ -21,7 +21,7 @@ How you work:
 - **Don't quote prices from memory.** Fetch current AWS pricing pages (ROSA, EC2 for `eu-west-2`, VPC NAT) and cite them,
   or state clearly that a figure is an estimate and how it was derived.
 - Check that every resource carries the mandatory tags (`project`, `env`, `owner`, `cost-center`, `managed-by`, `ttl`) and that the
-  budget in `config/account.yaml` is set. Note that the budget is account-wide and includes the pre-existing cluster.
+  budget in `config/account.yaml` is set. Note that the budget is account-wide: anything else in the account counts against it.
 - Never stop, delete or resize anything. Recommend changes as config diffs for the user to apply.
 
 Output: current monthly run-rate estimate (with assumptions), cost drivers ranked, recommendations with estimated savings and trade-offs.

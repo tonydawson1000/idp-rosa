@@ -11,7 +11,7 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0004](0004-layered-stacks-and-state-split.md) | Split infrastructure into lifecycle layers | Accepted (amended by 0030) |
 | [0005](0005-s3-remote-state-native-locking.md) | Remote state in S3 with native locking | Accepted |
 | [0006](0006-yaml-config-as-code.md) | Configuration as YAML, read by Terraform | Accepted |
-| [0007](0007-coexist-with-existing-rosa.md) | Coexist with the pre-existing ROSA setup | Accepted |
+| [0007](0007-coexist-with-existing-rosa.md) | Coexist with the pre-existing ROSA setup | Superseded by 0031 |
 | [0008](0008-htpasswd-now-oidc-later.md) | htpasswd admin now, SSO later | Accepted |
 | [0009](0009-docs-as-code-techdocs.md) | Docs as code, TechDocs-ready | Accepted |
 | [0010](0010-vpc-module-choice.md) | Use terraform-aws-modules/vpc | Accepted |
@@ -35,3 +35,4 @@ Create a new one from [the template](0000-template.md) with the next free number
 | [0028](0028-adopt-aws-vms-after-a-rebuild-by-tag-lookup-at-gitops-up.md) | Adopt AWS golden-path VMs after a rebuild by looking up their IDs by tag at gitops-up | Accepted |
 | [0029](0029-request-every-golden-path-resource-through-a-team-request-api.md) | Request every golden-path resource through a team request API | Accepted |
 | [0030](0030-number-stacks-in-bands-and-give-crossplane-one-stack-per-cloud.md) | Number stacks in bands, and give Crossplane one stack per cloud | Accepted |
+| [0031](0031-own-the-whole-aws-account-except-the-ocm-role.md) | Own the whole AWS account, except the OCM role | Accepted |

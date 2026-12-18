@@ -26,9 +26,9 @@ All the checks are read-only.
 
 2. Check nothing is left over from the last cycle: `make cost-check`. Expect no cluster for this environment in the
    ROSA list, no `idp-rosa` instances or load balancers, and only the environment's NAT gateway and its Elastic IP
-   (persistent, by design). The pre-existing cluster's instances, NAT gateways, Elastic IPs and load balancer are
-   listed too: leave them alone ([ADR-0007](../adr/0007-coexist-with-existing-rosa.md)). Anything else tagged
-   `idp-rosa`: see [Orphan cleanup](orphan-cleanup.md) before going on.
+   (persistent, by design). Anything not tagged `idp-rosa` isn't ours: report it, don't touch it
+   ([ADR-0031](../adr/0031-own-the-whole-aws-account-except-the-ocm-role.md)). Anything else tagged `idp-rosa`: see
+   [Orphan cleanup](orphan-cleanup.md) before going on.
 3. `make preflight` must end `Preflight PASSED`. A warning that `idp` account roles already exist is expected once
    `010-account-roles` is applied. Preflight also checks that the pinned `openshift_version` is still offered (Red Hat
    retires older patch releases). If it isn't, preflight lists the newest versions: update `openshift_version` in a
@@ -83,3 +83,4 @@ The htpasswd identity provider can take a few minutes after the cluster turns `r
 | 2026-12-01 | 16 min | `sandbox`, 4.22.20, 2 × m6a.xlarge; first full cycle (cluster-down took 14 min) |
 | 2026-12-07 | 18 min | `sandbox`, 4.22.20, 2 × m6a.xlarge |
 | 2026-12-03 | 18 min | `sandbox`, 4.22.20, 2 × m6a.xlarge; 2 nodes ready, 22/22 operators healthy |
+| 2026-12-18 | 16 min | `sandbox`, 4.22.20, 2 × m6a.xlarge; `make sandbox-up` 23 min in total with GitOps |
